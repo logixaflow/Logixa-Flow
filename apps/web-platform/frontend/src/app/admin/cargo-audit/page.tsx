@@ -2,8 +2,7 @@
 
 import React, { useState } from 'react';
 import { 
-  ShieldAlert, Compass, Truck, Camera, Check, AlertTriangle, 
-  Fuel, DollarSign, Leaf, MapPin, ArrowRight, RefreshCw, FileText
+  ShieldAlert, Compass, Camera, Leaf, RefreshCw, FileText
 } from 'lucide-react';
 
 interface DefectItem {
@@ -31,10 +30,9 @@ export default function CargoAuditAdminPage() {
   const [trackingId, setTrackingId] = useState('LGF-MM-2026-9921');
   const [tamperSeal, setTamperSeal] = useState(false);
   const [incidentNotes, setIncidentNotes] = useState('Lateral surface dent and heavy forklift abrasion on lower tier pallet.');
-  const [inspectionDone, setInspectionDone] = useState(true);
   const [integrityScore, setIntegrityScore] = useState(74.5);
   const [lossPercent, setLossPercent] = useState(24.0);
-  const [claimRecommended, setClaimRecommended] = useState(true);
+  const [claimRecommended] = useState(true);
   const [estimatedDamageUsd, setEstimatedDamageUsd] = useState(6000.0);
   const [defects, setDefects] = useState<DefectItem[]>([
     {
@@ -52,10 +50,7 @@ export default function CargoAuditAdminPage() {
   ]);
 
   // Route Optimizer State
-  const [origin, setOrigin] = useState('Yangon Port (MITT)');
-  const [destination, setDestination] = useState('Mandalay Logistics Hub');
-  const [vehicle, setVehicle] = useState('container_hauler');
-  const [routes, setRoutes] = useState<RouteItem[]>([
+  const [routes] = useState<RouteItem[]>([
     {
       id: 'ROUTE-FUEL-01',
       name: 'Expressway Green Corridor',
@@ -89,7 +84,6 @@ export default function CargoAuditAdminPage() {
   ]);
 
   const handleRunInspection = () => {
-    setInspectionDone(true);
     if (tamperSeal) {
       setIntegrityScore(58.0);
       setLossPercent(40.5);

@@ -2,8 +2,8 @@
 
 import React, { useState } from 'react';
 import { 
-  Truck, ShieldCheck, MapPin, Clock, Thermometer, 
-  Droplets, Phone, Download, CheckCircle2, AlertTriangle, ArrowRight, Search 
+  Truck, ShieldCheck, Clock, Thermometer, 
+  Droplets, Phone, Download, CheckCircle2, Search 
 } from 'lucide-react';
 
 export default function PublicCargoTrackingPage() {

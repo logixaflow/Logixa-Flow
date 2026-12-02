@@ -103,8 +103,9 @@ export interface SystemStatus {
     label: string;
     env: string;
     configured: boolean;
+    active?: boolean;
     required: boolean;
-    state: "ready" | "missing" | "fallback";
+    state: "ready" | "missing" | "fallback" | "inactive";
   }[];
   cache_backend: string;
   rate_limit_backend: string;
@@ -122,8 +123,9 @@ export interface EnvProviderStatus {
   label: string;
   env: string;
   configured: boolean;
+  active?: boolean;
   required: boolean;
-  state: "ready" | "missing" | "fallback";
+  state: "ready" | "missing" | "fallback" | "inactive";
 }
 
 export interface DashboardMetric {

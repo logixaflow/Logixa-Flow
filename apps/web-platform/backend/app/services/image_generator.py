@@ -42,7 +42,7 @@ def generate_pollinations_url(
         seed = int(hashlib.md5(prompt.encode("utf-8")).hexdigest()[:8], 16) % 1_000_000
 
     encoded = urllib.parse.quote(prompt.strip())
-    url = f"https://image.pollinations.ai/prompt/{encoded}?width={width}&height={height}&model={model}&nologo=true&seed={seed}"
+    url = f"https://gen.pollinations.ai/image/{encoded}?width={width}&height={height}&model={model}&nologo=true&seed={seed}"
     logger.info("Generated AI Image URL for prompt: %s... (seed=%d)", prompt[:50], seed)
     return url
 

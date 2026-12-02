@@ -1,7 +1,9 @@
 ﻿"use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Settings, Mail, Flag, Shield, Trash2 } from "lucide-react";
+import { API_URL, adminFetch } from "@/components/api";
+import { getAdminSessionToken } from "@/lib/adminSession";
 
 export default function AdminSettingsPage() {
   const [activeTab, setActiveTab] = useState<'general'|'email'|'flags'|'security'|'danger'>('general');
@@ -17,6 +19,7 @@ export default function AdminSettingsPage() {
     rateLimitPerHour: number;
     sessionTimeout: number;
     logoUrl?: string;
+    aiRoute: string;
   };
 
   const [settings, setSettings] = useState<SettingsType>({
@@ -29,12 +32,35 @@ export default function AdminSettingsPage() {
     enablePayments: true,
     rateLimitPerHour: 5,
     sessionTimeout: 30,
+    aiRoute: "free-auto",
   });
 
   const [saved, setSaved] = useState(false);
 
+  useEffect(() => {
+    fetch(`${API_URL}/api/settings/ai`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.selected_model) {
+          setSettings((prev) => ({ ...prev, aiRoute: d.selected_model }));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const handleSave = async () => {
     localStorage.setItem("logixa_beta_admin_settings", JSON.stringify(settings));
+    try {
+      const token = await getAdminSessionToken();
+      if (token && settings.aiRoute) {
+        await adminFetch("/api/settings/ai", token, {
+          method: "PATCH",
+          body: JSON.stringify({ selected_model: settings.aiRoute }),
+        });
+      }
+    } catch {
+      /* keep local settings saved even if offline */
+    }
     setSaved(true);
     setTimeout(() => setSaved(false), 3000);
   };
@@ -93,6 +119,18 @@ export default function AdminSettingsPage() {
                   <label className="block text-sm font-medium mb-2 text-[#94A3B8]">Logo URL</label>
                   <input value={settings.logoUrl || ''} onChange={(e) => setSettings({...settings, logoUrl: e.target.value})} className="w-full px-4 py-2 bg-[#0A0F1E] border border-[#1E293B] rounded-lg text-[#E2E8F0] focus:outline-none" />
                   <p className="mt-1 text-xs text-[#94A3B8]">Optional: host a logo URL to show in the admin header.</p>
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-medium mb-2 text-[#94A3B8]">Free-Tier AI Route</label>
+                  <select value={settings.aiRoute} onChange={(e) => setSettings({...settings, aiRoute: e.target.value})} className="w-full px-4 py-2 bg-[#0A0F1E] border border-[#1E293B] rounded-lg text-[#E2E8F0] focus:outline-none">
+                    <option value="free-auto">Auto Free Failover (Gemini → OpenRouter → CF → Groq → Cohere)</option>
+                    <option value="gemini-free">Google Gemini 2.5 Flash (Free Tier)</option>
+                    <option value="openrouter-free">OpenRouter (:free Router)</option>
+                    <option value="cloudflare-free">Cloudflare Workers AI (@cf/meta/llama-3.1-8b-instruct)</option>
+                    <option value="groq-free">Groq LPU (qwen/qwen3.8-27b)</option>
+                    <option value="cohere-free">Cohere Trial (command-r-08-2024)</option>
+                  </select>
+                  <p className="mt-1 text-xs text-[#94A3B8]">Synced to backend /api/settings/ai; strictly enforces zero-cost free providers.</p>
                 </div>
                 <div className="md:col-span-2">
                   <label className="block text-sm font-medium mb-2 text-[#94A3B8]">Site Description</label>
@@ -186,6 +224,7 @@ export default function AdminSettingsPage() {
               enablePayments: true,
               rateLimitPerHour: 5,
               sessionTimeout: 30,
+              aiRoute: "free-auto",
             })} className="flex-1 py-3 rounded-lg bg-[#101728] border border-[#1E293B] text-[#94A3B8]">Reset to Defaults</button>
           </div>
 

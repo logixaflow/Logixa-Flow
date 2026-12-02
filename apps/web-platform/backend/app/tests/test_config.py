@@ -64,14 +64,19 @@ def test_ai_feature_gates_are_independently_configurable(monkeypatch):
     assert ai_enabled_for_role("admin") is False
 
 
-def test_ai_provider_configured_only_accepts_openrouter_free_route(monkeypatch):
+def test_ai_provider_configured_accepts_approved_free_routes_only(monkeypatch):
     from ..config import ai_provider_configured
 
-    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
-    monkeypatch.delenv("USER_OPENROUTER_API_KEY", raising=False)
-    monkeypatch.delenv("ADMIN_OPENROUTER_API_KEY", raising=False)
-    monkeypatch.setenv("GEMINI_API_KEY", "legacy-gemini-key")
+    for k in (
+        "OPENROUTER_API_KEY", "USER_OPENROUTER_API_KEY", "ADMIN_OPENROUTER_API_KEY",
+        "GEMINI_API_KEY", "USER_GEMINI_API_KEY", "ADMIN_GEMINI_API_KEY",
+        "GROQ_API_KEY", "USER_GROQ_API_KEY", "ADMIN_GROQ_API_KEY",
+        "COHERE_API_KEY", "USER_COHERE_API_KEY", "ADMIN_COHERE_API_KEY",
+        "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_AI_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID",
+    ):
+        monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("ADMIN_MISTRAL_API_KEY", "legacy-mistral-key")
+    monkeypatch.setenv("NVIDIA_API_KEY", "legacy-nvidia-key")
 
     assert ai_provider_configured() is False
     assert ai_provider_configured("admin") is False
@@ -81,14 +86,23 @@ def test_ai_provider_configured_only_accepts_openrouter_free_route(monkeypatch):
     assert ai_provider_configured("admin") is True
     assert ai_provider_configured("user") is False
 
+    monkeypatch.delenv("ADMIN_OPENROUTER_API_KEY", raising=False)
+    monkeypatch.setenv("USER_GEMINI_API_KEY", "gemini-free-key")
+    assert ai_provider_configured("user") is True
 
-def test_require_ai_key_requires_openrouter_not_legacy_paid_provider(monkeypatch):
+
+def test_require_ai_key_requires_free_provider_not_paid_only_provider(monkeypatch):
     monkeypatch.setenv("ENVIRONMENT", "development")
     monkeypatch.setenv("REQUIRE_AI_KEY", "true")
-    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
-    monkeypatch.delenv("USER_OPENROUTER_API_KEY", raising=False)
-    monkeypatch.delenv("ADMIN_OPENROUTER_API_KEY", raising=False)
-    monkeypatch.setenv("GEMINI_API_KEY", "legacy-gemini-key")
+    for k in (
+        "OPENROUTER_API_KEY", "USER_OPENROUTER_API_KEY", "ADMIN_OPENROUTER_API_KEY",
+        "GEMINI_API_KEY", "USER_GEMINI_API_KEY", "ADMIN_GEMINI_API_KEY",
+        "GROQ_API_KEY", "USER_GROQ_API_KEY", "ADMIN_GROQ_API_KEY",
+        "COHERE_API_KEY", "USER_COHERE_API_KEY", "ADMIN_COHERE_API_KEY",
+        "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_AI_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID",
+    ):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("MISTRAL_API_KEY", "paid-mistral-key")
     monkeypatch.setenv("JWT_SECRET", "valid-test-jwt-secret")
 
     missing = validate_env()

@@ -374,7 +374,11 @@ def generate_blog_draft(
 
     result_text = ""
     try:
-        result_text = llm.generate_with_provider(system_prompt, user_prompt) or ""
+        raw_text, _ = llm.generate_with_provider(f"{system_prompt}\n\n{user_prompt}", task="writing")
+        cleaned = (raw_text or "").strip()
+        if cleaned.startswith("```"):
+            cleaned = cleaned.strip("`").removeprefix("json").strip()
+        result_text = cleaned
     except Exception:
         result_text = ""
 

@@ -270,7 +270,7 @@ def generate_ai_response(
         response_text, model_used = router.generate_with_provider(prompt)
     except Exception:
         response_text = (
-            "AI provider is not available yet. Configure a valid OPENROUTER_API_KEY for the free-model route, then redeploy. "
+            "AI provider is not available right now. Verify a free-tier key (GEMINI_API_KEY, OPENROUTER_API_KEY, CLOUDFLARE_API_TOKEN, GROQ_API_KEY, or COHERE_API_KEY) in the backend environment. "
             f"Received query: '{query}'."
         )
 

@@ -74,7 +74,18 @@ export async function POST(request: NextRequest) {
       message: sanitizeHtml(data.message),
     };
 
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+    const rawApiUrl = process.env.NEXT_PUBLIC_API_URL;
+    let apiUrl = rawApiUrl;
+    if (rawApiUrl) {
+      try {
+        const parsed = new URL(rawApiUrl);
+        if (parsed.hostname === "logixa-flow-api.onrender.com") {
+          apiUrl = "https://logixa-flow.onrender.com";
+        }
+      } catch {
+        apiUrl = "https://logixa-flow.onrender.com";
+      }
+    }
     const submissionId = `contact-${Date.now()}`;
 
     if (apiUrl) {

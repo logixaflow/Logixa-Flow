@@ -31,6 +31,7 @@ import {
   type Connection,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import { API_URL } from "@/components/api";
 import NodeInspectorDrawer, { type ServiceNodeData } from "./NodeInspectorDrawer";
 import "./page.css";
 
@@ -73,7 +74,7 @@ const INITIAL_STAGES: PipelineStage[] = [
     id: "stage-2",
     stageNumber: 2,
     name: "Entity Extraction & Address Normalizer",
-    engine: "Claude 3.5 Sonnet NER",
+    engine: "OpenRouter (:free) + Gemini 2.5 Flash NER",
     description: "Standardizes shipper, consignee, notify party, and port codes with fuzzy geo-normalization.",
     detail: "Validates against UN/LOCODE database and postal authority schemas.",
     latency: "1.4s",
@@ -81,7 +82,7 @@ const INITIAL_STAGES: PipelineStage[] = [
     enabled: true,
     status: "idle",
     parameters: {
-      nerModel: "Claude 3.5 Sonnet Specialized NER",
+      nerModel: "Gemini 2.5 Flash / OpenRouter :free",
       geoDictionary: "UN/LOCODE 2026.1 Global Index",
       fuzzyThreshold: "94.2% Levenshtein Matrix",
       addressStandard: "ISO 19160-4 Compliant",
@@ -127,7 +128,7 @@ const INITIAL_STAGES: PipelineStage[] = [
     id: "stage-5",
     stageNumber: 5,
     name: "Sanctions & Anti-Fraud Guard",
-    engine: "DeepSeek R1 Sanctions Gate",
+    engine: "Cloudflare Workers AI + Cohere Classification Gate",
     description: "Autonomous screening against OFAC SDN, BIS Entity List, and transshipment risk patterns.",
     detail: "Monitors dark AIS events and ultimate beneficial ownership anomalies.",
     latency: "1.1s",
@@ -714,6 +715,18 @@ export default function AdminWorkflowPage() {
             <NodeInspectorDrawer
               selectedNode={canvasInspectNode}
               onClose={() => setCanvasInspectNode(null)}
+              onExecuteNode={async (node) => {
+                const res = await fetch(`${API_URL}/api/ai/usage`);
+                if (!res.ok) throw new Error(`Backend telemetry returned HTTP ${res.status}`);
+                const telemetry = await res.json();
+                return {
+                  status: "verified_live",
+                  node: node.data.label,
+                  timestamp: telemetry.timestamp,
+                  active_chains: telemetry.active_chains,
+                  total_calls_today: telemetry.total_calls_today,
+                };
+              }}
               onDeleteNode={(id) => {
                 setNodes((nds) => nds.filter((n) => n.id !== id));
                 setEdges((eds) => eds.filter((e) => e.source !== id && e.target !== id));

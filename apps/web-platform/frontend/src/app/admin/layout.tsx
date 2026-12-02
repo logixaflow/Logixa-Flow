@@ -37,9 +37,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       const isLocalPreview =
         process.env.NODE_ENV !== "test" &&
         typeof window !== "undefined" &&
-        (window.location.hostname === "localhost" ||
-          window.location.hostname === "127.0.0.1" ||
-          localStorage.getItem("logixa_preview_mode") === "true");
+        localStorage.getItem("logixa_preview_mode") === "true";
 
       if (isLocalPreview) {
         setAuthChecked(true);

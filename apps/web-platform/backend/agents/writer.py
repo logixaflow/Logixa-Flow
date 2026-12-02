@@ -10,6 +10,9 @@ import requests
 
 from config import (
     BACKEND_URL,
+    CLOUDFLARE_ACCOUNT_ID,
+    CLOUDFLARE_AI_MODEL,
+    CLOUDFLARE_API_TOKEN,
     DRAFTS_DIR,
     GEMINI_API_KEY,
     GEMINI_MODEL_NAME,
@@ -124,7 +127,12 @@ def generate_with_gemini(article: dict, style_hint: str = "") -> tuple[str, str]
         ],
         "generationConfig": {"temperature": TEMPERATURE, "topP": 0.9, "maxOutputTokens": 1600},
     }
-    response = requests.post(url, params={"key": GEMINI_API_KEY}, json=payload, timeout=45)
+    headers = {
+        "x-goog-api-key": GEMINI_API_KEY,
+        "Content-Type": "application/json",
+        "User-Agent": "LogixaFlow/1.0",
+    }
+    response = requests.post(url, headers=headers, json=payload, timeout=45)
     response.raise_for_status()
     data = response.json()
     parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
@@ -180,9 +188,43 @@ def generate_with_openai(article: dict, style_hint: str = "") -> tuple[str, str]
     return response.choices[0].message.content.strip(), f"openai:{MODEL_NAME}"
 
 
+def generate_with_cloudflare(article: dict, style_hint: str = "") -> tuple[str, str]:
+    if not CLOUDFLARE_API_TOKEN or not CLOUDFLARE_ACCOUNT_ID:
+        raise RuntimeError("CLOUDFLARE credentials are not configured.")
+    url = f"https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/run/{CLOUDFLARE_AI_MODEL}"
+    headers = {
+        "Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}",
+        "Content-Type": "application/json",
+        "User-Agent": "LogixaFlow/1.0",
+    }
+    payload = {
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT + style_hint},
+            {"role": "user", "content": source_text(article)},
+        ]
+    }
+    response = requests.post(url, headers=headers, json=payload, timeout=60)
+    response.raise_for_status()
+    data = response.json()
+    text = (data.get("result") or {}).get("response", "").strip()
+    if not text:
+        raise RuntimeError("Cloudflare AI returned an empty response.")
+    return text, f"cloudflare:{CLOUDFLARE_AI_MODEL}"
+
+
 def provider_chain() -> list[str]:
-    """Return only the OpenRouter free-model route; never fall back to paid APIs."""
-    return ["openrouter_llama"] if OPENROUTER_API_KEY else []
+    """Return zero-cost free-tier provider routes; never fall back to paid APIs."""
+    chain: list[str] = []
+    if GEMINI_API_KEY:
+        chain.append("gemini")
+    if OPENROUTER_API_KEY:
+        chain.append("openrouter_llama")
+        chain.append("openrouter_deepseek")
+    if CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID:
+        chain.append("cloudflare")
+    if GROQ_API_KEY:
+        chain.append("groq")
+    return chain
 
 
 def selected_provider() -> str:
@@ -215,12 +257,14 @@ def generate_post_with_model(article: dict, memory: MemoryAnalytics | None = Non
         try:
             if provider == "gemini":
                 return generate_with_gemini(article, style_hint=style_hint)
+            if provider == "cloudflare":
+                return generate_with_cloudflare(article, style_hint=style_hint)
             if provider == "openrouter_llama" and OPENROUTER_API_KEY:
                 return generate_openai_compatible(
                     article,
                     OPENROUTER_API_KEY,
                     "https://openrouter.ai/api/v1",
-                    "openrouter/free",
+                    OPENROUTER_MODEL_NAME or "nvidia/nemotron-3-ultra-550b-a55b:free",
                     "openrouter",
                     style_hint,
                 )

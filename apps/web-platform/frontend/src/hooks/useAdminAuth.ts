@@ -17,9 +17,7 @@ export function useAdminAuth() {
     async function checkSession() {
       const isLocalPreview =
         typeof window !== "undefined" &&
-        (window.location.hostname === "localhost" ||
-          window.location.hostname === "127.0.0.1" ||
-          localStorage.getItem("logixa_preview_mode") === "true");
+        localStorage.getItem("logixa_preview_mode") === "true";
 
       if (isLocalPreview) {
         setToken("mock_admin_token_preview");

@@ -175,12 +175,8 @@ export default function AdminDashboard() {
       setMetrics((await metricResponse.json()) as DashboardMetric[]);
     } catch (error) {
       console.error("Dashboard metrics error:", error);
-      setMetrics([
-        { id: 1, key: "disruption-risk", title: "Disruption Risk", value: "Low (12.4%)", display_order: 1, updated_at: new Date().toISOString() },
-        { id: 2, key: "market-demand", title: "Demand Shift", value: "+8.2% WoW", display_order: 2, updated_at: new Date().toISOString() },
-        { id: 3, key: "port-congestion", title: "Port Congestion", value: "1.8 days", display_order: 3, updated_at: new Date().toISOString() },
-        { id: 4, key: "inventory-cover", title: "Inventory Cover", value: "42 days", display_order: 4, updated_at: new Date().toISOString() },
-      ]);
+      setMetrics([]);
+      setMetricsError("Metrics could not be loaded from the backend.");
     } finally {
       setLoading(false);
     }
@@ -193,7 +189,8 @@ export default function AdminDashboard() {
       setFinance(finJson);
     } catch (err) {
       console.error("Finance summary error:", err);
-      setFinance({ total_spend: 184.20, budget_limit: 600.00, monthly_burn: 412.50 });
+      setFinance(null);
+      setFinanceError("Finance summary is unavailable.");
     }
 
     // Fetch usage trend
@@ -204,39 +201,18 @@ export default function AdminDashboard() {
       setUsageTrend(usageJson.daily || []);
     } catch (err) {
       console.error("Usage trend error:", err);
-      setUsageTrend([
-        { date: "Mon", tokens: 28400, cost: 0.34, calls: 92 },
-        { date: "Tue", tokens: 36200, cost: 0.42, calls: 118 },
-        { date: "Wed", tokens: 48900, cost: 0.58, calls: 164 },
-        { date: "Thu", tokens: 41200, cost: 0.49, calls: 138 },
-        { date: "Fri", tokens: 59400, cost: 0.72, calls: 195 },
-        { date: "Sat", tokens: 68100, cost: 0.84, calls: 224 },
-        { date: "Sun", tokens: 54300, cost: 0.65, calls: 178 },
-      ]);
+      setUsageTrend([]);
+      setUsageError("Usage trend could not be loaded.");
     }
 
     // Fetch usage by key (donut)
     try {
-      const resp = await adminFetch("/api/admin/usage", authToken).catch(() => null);
-      if (resp) {
-        const j = await resp.json();
-        setUsageByKey(j.usage_by_key || []);
-      } else {
-        setUsageByKey([
-          { api_key_name: "OpenAI GPT-4o", tokens: 142000, cost: 1.42, calls: 480 },
-          { api_key_name: "Claude 3.5 Sonnet", tokens: 98000, cost: 1.25, calls: 310 },
-          { api_key_name: "Gemini 2.5 Flash", tokens: 84000, cost: 0.45, calls: 290 },
-          { api_key_name: "DeepSeek R1", tokens: 56000, cost: 0.32, calls: 180 },
-        ]);
-      }
+      const resp = await adminFetch("/api/admin/usage", authToken);
+      const j = await resp.json();
+      setUsageByKey(j.usage_by_key || []);
     } catch (err) {
       console.error("Usage by key error:", err);
-      setUsageByKey([
-        { api_key_name: "OpenAI GPT-4o", tokens: 142000, cost: 1.42, calls: 480 },
-        { api_key_name: "Claude 3.5 Sonnet", tokens: 98000, cost: 1.25, calls: 310 },
-        { api_key_name: "Gemini 2.5 Flash", tokens: 84000, cost: 0.45, calls: 290 },
-        { api_key_name: "DeepSeek R1", tokens: 56000, cost: 0.32, calls: 180 },
-      ]);
+      setUsageByKey([]);
     }
 
     setDraftsLoading(true);
@@ -246,83 +222,34 @@ export default function AdminDashboard() {
       setDrafts((await response.json()) as Post[]);
     } catch (error) {
       console.error("Dashboard drafts error:", error);
-      setDrafts([
-        {
-          id: "draft-1",
-          title: "Q4 Red Sea Routing Optimization & Freight Rate Volatility",
-          slug: "q4-red-sea-routing",
-          excerpt: "Analysis of cape route diversions and bunker cost surcharges.",
-          status: "draft",
-          created_at: new Date(Date.now() - 1000 * 60 * 180).toISOString(),
-          updated_at: new Date().toISOString(),
-          author_id: "admin",
-        } as unknown as Post,
-      ]);
+      setDrafts([]);
+      setDraftsError("Draft queue could not be loaded.");
     } finally {
       setDraftsLoading(false);
     }
 
     try {
-      const timeoutPromise = new Promise<Response>((_, reject) =>
-        setTimeout(() => reject(new Error("status_timeout")), 5000)
-      );
-      const statusResponse = await Promise.race([
-        adminFetch("/api/admin/system/status", authToken),
-        timeoutPromise,
-      ]);
-      if (!statusResponse.ok) throw new Error("status_not_ok");
+      const statusResponse = await adminFetch("/api/admin/system/status", authToken, {}, 12000);
       const statusData = (await statusResponse.json()) as SystemStatus;
-      // Ensure required fields exist — backend may omit them on cold start
       if (statusData && typeof statusData === "object") {
         setSystemStatus(statusData);
       } else {
         throw new Error("status_empty");
       }
     } catch (error) {
-      console.warn("System status unavailable (backend may be warming up):", error);
-      setSystemStatus({
-        user_active_provider: "OpenAI GPT-4o",
-        user_active_model: "gpt-4o-2024-11-20",
-        admin_active_provider: "Anthropic Claude 3.5",
-        admin_active_model: "claude-3-5-sonnet",
-        scheduler_enabled: true,
-        scheduler_status: { interval_hours: 6 },
-        ai_key_configured: true,
-        rate_limit_backend: "operational",
-        counts: {
-          sources: 6,
-          pending_brain: 2,
-          agent_runs: 84,
-          analytics_events: 1420,
-          published_posts: 14,
-        },
-        providers: [
-          { name: "OpenAI", state: "ready" },
-          { name: "Anthropic", state: "ready" },
-          { name: "Gemini", state: "ready" },
-          { name: "DeepSeek", state: "ready" },
-          { name: "Groq", state: "ready" },
-        ],
-        missing_env: [],
-      } as unknown as SystemStatus);
+      console.warn("System status unavailable:", error);
+      setSystemStatus(null);
+      setSystemStatusError("System status unavailable while backend is warming up or disconnected.");
     }
 
     try {
       const activityResponse = await adminFetch("/api/admin/activity", authToken);
       const activityData = (await activityResponse.json()) as AdminActivityEntry[];
-      const valid = activityData.filter((entry) => Boolean(entry.time));
-      if (valid.length > 0) {
-        setActivityFeed(valid);
-      } else {
-        throw new Error("Empty activity");
-      }
+      setActivityFeed(Array.isArray(activityData) ? activityData : []);
     } catch (error) {
       console.error("Admin activity error:", error);
-      setActivityFeed([
-        { id: "act-1", title: "Automated Tariff Dispatch Complete", detail: "HS-8471 classification verified across 418 line items.", time: "12m ago", tone: "cyan" },
-        { id: "act-2", title: "Carrier RFQ Auto-Approved", detail: "Maersk Spot rate accepted under ceiling tariff rule.", time: "45m ago", tone: "emerald" },
-        { id: "act-3", title: "Carbon Neutrality Optimization", detail: "Intermodal rail route chosen: 34.2 tons CO2 saved.", time: "2h ago", tone: "violet" },
-      ] as unknown as AdminActivityEntry[]);
+      setActivityFeed([]);
+      setActivityError("Recent admin activity could not be loaded.");
     }
   };
 
@@ -333,9 +260,7 @@ export default function AdminDashboard() {
       if (cancelled) return;
       const isLocalPreview =
         typeof window !== "undefined" &&
-        (window.location.hostname === "localhost" ||
-          window.location.hostname === "127.0.0.1" ||
-          localStorage.getItem("logixa_preview_mode") === "true");
+        localStorage.getItem("logixa_preview_mode") === "true";
 
       if (!savedToken && !isLocalPreview) {
         router.push("/admin/login");

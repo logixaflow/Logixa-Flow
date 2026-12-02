@@ -81,16 +81,18 @@ def _is_placeholder_secret(value: str | None) -> bool:
 
 
 def ai_provider_configured(role: str | None = None) -> bool:
-    """Return whether the cost-approved OpenRouter free route has a credential."""
+    """Return whether at least one approved zero-cost free-tier AI route has credentials."""
+    free_keys = ("GEMINI_API_KEY", "OPENROUTER_API_KEY", "GROQ_API_KEY", "COHERE_API_KEY")
+    has_cf = bool(
+        (resolve_ai_key_for_role(role or "admin", "CLOUDFLARE_AI_API_TOKEN") or resolve_ai_key_for_role(role or "admin", "CLOUDFLARE_API_TOKEN"))
+        and clean_env_value("CLOUDFLARE_ACCOUNT_ID")
+    )
     if role:
-        return bool(resolve_ai_key_for_role(role, "OPENROUTER_API_KEY"))
-    return any(
-        env_configured(key)
-        for key in (
-            "OPENROUTER_API_KEY",
-            "USER_OPENROUTER_API_KEY",
-            "ADMIN_OPENROUTER_API_KEY",
-        )
+        return has_cf or any(bool(resolve_ai_key_for_role(role, k)) for k in free_keys)
+    return has_cf or any(
+        env_configured(prefix + k)
+        for k in free_keys
+        for prefix in ("", "USER_", "ADMIN_")
     )
 
 
@@ -179,22 +181,30 @@ def provider_env_status() -> list[dict[str, str | bool]]:
     providers = [
         {
             "key": "gemini",
-            "label": "Gemini AI (inactive by cost policy)",
-            "active": False,
+            "label": "Google Gemini (Free Tier)",
+            "active": True,
             "env": "GEMINI_API_KEY",
-            "required": os.getenv("REQUIRE_AI_KEY", "false").lower() == "true",
+            "required": False,
         },
         {
             "key": "openrouter",
-            "label": "OpenRouter Free AI",
+            "label": "OpenRouter (:free Tier)",
             "active": True,
             "env": "OPENROUTER_API_KEY",
             "required": False,
         },
         {
+            "key": "cloudflare",
+            "label": "Cloudflare Workers AI (Free Tier)",
+            "active": bool(env_configured("CLOUDFLARE_ACCOUNT_ID")),
+            "env": "CLOUDFLARE_API_TOKEN",
+            "required": False,
+            "configured_override": bool((env_configured("CLOUDFLARE_AI_API_TOKEN") or env_configured("CLOUDFLARE_API_TOKEN")) and env_configured("CLOUDFLARE_ACCOUNT_ID")),
+        },
+        {
             "key": "groq",
-            "label": "Groq AI (inactive by cost policy)",
-            "active": False,
+            "label": "Groq LPU (Free Tier)",
+            "active": True,
             "env": "GROQ_API_KEY",
             "required": False,
         },
@@ -214,8 +224,8 @@ def provider_env_status() -> list[dict[str, str | bool]]:
         },
         {
             "key": "cohere",
-            "label": "Cohere AI (inactive by cost policy)",
-            "active": False,
+            "label": "Cohere Trial AI (Free Tier)",
+            "active": True,
             "env": "COHERE_API_KEY",
             "required": False,
         },

@@ -124,7 +124,7 @@ services:
       - key: COHERE_API_KEY
         sync: false
       - key: COHERE_MODEL
-        value: command-r-plus
+        value: command-r-08-2024
       - key: MISTRAL_API_KEY
         sync: false
       - key: MISTRAL_MODEL

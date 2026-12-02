@@ -118,7 +118,7 @@ def get_ai_usage_summary(project_name: str = "Logixa-Flow") -> Dict[str, Any]:
             "cohere": bool(os.getenv("COHERE_API_KEY", "").strip()),
             "mistral": bool(os.getenv("MISTRAL_API_KEY", "").strip()),
             "nvidia": bool(os.getenv("NVIDIA_API_KEY", "").strip()),
-            "cloudflare": bool(os.getenv("CLOUDFLARE_API_KEY", "").strip() or os.getenv("CLOUDFLARE_API_TOKEN", "").strip()),
+            "cloudflare": bool((os.getenv("CLOUDFLARE_API_KEY", "").strip() or os.getenv("CLOUDFLARE_API_TOKEN", "").strip() or os.getenv("CLOUDFLARE_AI_API_TOKEN", "").strip()) and os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()),
         }
 
         provider_stats = {}
@@ -145,7 +145,7 @@ def get_ai_usage_summary(project_name: str = "Logixa-Flow") -> Dict[str, Any]:
             "date": _TODAY_DATE,
             "total_calls_today": sum(_CALLS_TODAY.values()),
             "active_chains": {
-                "chat_priority": ["groq", "openrouter", "gemini", "mistral", "cohere", "nvidia"],
+                "chat_priority": ["gemini", "openrouter", "cloudflare", "groq", "cohere"],
                 "rag_priority": ["voyage", "cohere"],
             },
             "providers": provider_stats,

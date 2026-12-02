@@ -5,7 +5,11 @@ from decimal import Decimal, InvalidOperation
 
 from sqlalchemy.orm import Session
 from .providers import (
+    CloudflareAIProvider,
+    CohereProvider,
     FallbackLocalProvider,
+    GeminiProvider,
+    GroqProvider,
     LLMProvider,
     OpenRouterProvider,
     clean_env_value,
@@ -45,27 +49,77 @@ def sanitize_provider_error(message: str) -> str:
     return sanitized
 
 
+FREE_PROVIDER_ORDER = (
+    "gemini-free",
+    "openrouter-free",
+    "cloudflare-free",
+    "groq-free",
+    "cohere-free",
+)
+
+
 class LLMRouter:
-    def __init__(self, db: Session, role: str = "admin"):
+    def __init__(self, db: Session | None, role: str = "admin"):
         self.db = db
         self.role = (role or "admin").strip().lower()
-        # Production cost policy is free-only: never route admin or user
-        # generation through legacy paid providers merely because their keys exist.
-        self.providers = {
-            # This router enforces the free-only production policy. Gemini and
-            # Groq keys may exist in the environment, but are intentionally not
-            # eligible in this path; use the free OpenRouter route or local fallback.
-            "openrouter-free": OpenRouterProvider(model="openrouter/free", role=self.role),
+        # Production cost policy is strictly free-tier only: route across zero-cost
+        # free tiers (Gemini Free, OpenRouter :free, Cloudflare Workers AI, Groq Free,
+        # Cohere Free Trial), never paid-only OpenAI / Anthropic / Mistral / NVIDIA.
+        self.providers: dict[str, LLMProvider] = {
+            "gemini-free": GeminiProvider(role=self.role),
+            "openrouter-free": OpenRouterProvider(
+                model=clean_env_value("OPENROUTER_MODEL_NAME") or "openrouter/free",
+                role=self.role,
+            ),
+            "cloudflare-free": CloudflareAIProvider(role=self.role),
+            "groq-free": GroqProvider(role=self.role),
+            "cohere-free": CohereProvider(role=self.role),
             "local": FallbackLocalProvider(),
         }
 
+    def _preferred_provider_key(self) -> str | None:
+        if self.db is None:
+            return None
+        try:
+            setting = self.db.query(models.AppSetting).filter(models.AppSetting.key == "writer_ai_model").first()
+            value = (getattr(setting, "value", "") or "").strip().lower()
+            aliases = {
+                "gemini": "gemini-free",
+                "gemini-free": "gemini-free",
+                "openrouter": "openrouter-free",
+                "openrouter-free": "openrouter-free",
+                "cloudflare": "cloudflare-free",
+                "cloudflare-free": "cloudflare-free",
+                "groq": "groq-free",
+                "groq-free": "groq-free",
+                "cohere": "cohere-free",
+                "cohere-free": "cohere-free",
+            }
+            return aliases.get(value)
+        except Exception:
+            return None
+
+    def _ordered_candidate_names(self) -> list[str]:
+        preferred = self._preferred_provider_key()
+        ordered: list[str] = []
+        if preferred and preferred in FREE_PROVIDER_ORDER:
+            ordered.append(preferred)
+        for name in FREE_PROVIDER_ORDER:
+            if name not in ordered:
+                ordered.append(name)
+        ordered.append("local")
+        return ordered
+
     def _selected_provider_name(self, task: str | None = None) -> str:
-        if self.providers["openrouter-free"].is_available():
-            return "openrouter-free"
+        for name in self._ordered_candidate_names():
+            if name == "local":
+                continue
+            if self.providers[name].is_available():
+                return name
         return "local"
 
     def _provider_order(self, task: str | None = None) -> list[tuple[str, LLMProvider]]:
-        names = ["openrouter-free", "local"]
+        names = self._ordered_candidate_names()
         allow_local_fallback = os.getenv(
             "ALLOW_LOCAL_LLM_FALLBACK",
             "true" if os.getenv("ENVIRONMENT", "development").lower() not in {"production", "prod"} else "false",

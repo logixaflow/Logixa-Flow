@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from .. import models
 from ..cache import cache_client, rate_limiter
-from ..config import validate_env
+from ..config import ai_provider_configured, validate_env
 from ..database import engine, get_db
 from ..db_bootstrap import database_profile
 from ..logging_config import get_recent_log_lines
@@ -36,7 +36,7 @@ def admin_diagnostics(
         "environment": {
             "missing_env": validate_env(),
             "database_profile": database_profile(),
-            "ai_key_configured": bool(os.getenv("OPENROUTER_API_KEY") or os.getenv("USER_OPENROUTER_API_KEY") or os.getenv("ADMIN_OPENROUTER_API_KEY")),
+            "ai_key_configured": ai_provider_configured(),
             "scheduler": scheduler,
             "cache_backend": cache_client.backend,
             "rate_limit_backend": rate_limiter.backend,

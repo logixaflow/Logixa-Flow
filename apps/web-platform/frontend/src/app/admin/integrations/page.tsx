@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Activity, AlertCircle, CheckCircle2, Cloud, Database, MessageCircle, Network, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
+import { API_URL } from "@/components/api";
 import { getAdminSessionToken } from "@/lib/adminSession";
 
 type Integration = {
@@ -15,12 +16,10 @@ type Integration = {
   availability_scope: "workflow_library";
 };
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
-
 async function integrationRequest(path: string, init?: RequestInit) {
   const token = await getAdminSessionToken();
   if (!token) throw new Error("An admin session is required.");
-  const response = await fetch(new URL(path, API_BASE || window.location.origin), {
+  const response = await fetch(new URL(path, API_URL || window.location.origin), {
     ...init,
     headers: {
       "Content-Type": "application/json",

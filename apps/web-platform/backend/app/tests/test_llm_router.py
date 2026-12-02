@@ -44,34 +44,53 @@ def _db_with_selection(value: str = "mistral") -> MagicMock:
     return db
 
 
-def test_router_uses_only_openrouter_free_router_when_key_exists(monkeypatch):
+def _clear_free_keys(monkeypatch):
+    for k in (
+        "OPENROUTER_API_KEY", "USER_OPENROUTER_API_KEY", "ADMIN_OPENROUTER_API_KEY",
+        "GEMINI_API_KEY", "USER_GEMINI_API_KEY", "ADMIN_GEMINI_API_KEY",
+        "GROQ_API_KEY", "USER_GROQ_API_KEY", "ADMIN_GROQ_API_KEY",
+        "COHERE_API_KEY", "USER_COHERE_API_KEY", "ADMIN_COHERE_API_KEY",
+        "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_AI_API_TOKEN", "CLOUDFLARE_API_KEY", "CLOUDFLARE_ACCOUNT_ID",
+    ):
+        monkeypatch.delenv(k, raising=False)
+
+
+def test_router_prioritizes_free_providers_and_excludes_paid_only(monkeypatch):
+    _clear_free_keys(monkeypatch)
     monkeypatch.setenv("OPENROUTER_API_KEY", "fake_openrouter_key")
     monkeypatch.setenv("GEMINI_API_KEY", "fake_gemini_key")
     monkeypatch.setenv("GROQ_API_KEY", "fake_groq_key")
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "fake_cf_key")
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "fake_cf_acct")
+    monkeypatch.setenv("COHERE_API_KEY", "fake_cohere_key")
     monkeypatch.setenv("ADMIN_MISTRAL_API_KEY", "fake_mistral_key")
     monkeypatch.setenv("ADMIN_AI_PROVIDER", "mistral")
 
     router = LLMRouter(_db_with_selection("mistral"), role="admin")
 
-    assert list(router.providers) == ["openrouter-free", "local"]
-    assert router._selected_provider_name() == "openrouter-free"
-    assert router.get_active_provider().__class__.__name__ == "OpenRouterProvider"
-    assert router.get_active_provider().model == "openrouter/free"
+    assert list(router.providers) == [
+        "gemini-free",
+        "openrouter-free",
+        "cloudflare-free",
+        "groq-free",
+        "cohere-free",
+        "local",
+    ]
+    assert router._selected_provider_name() == "gemini-free"
+    assert router.get_active_provider().__class__.__name__ == "GeminiProvider"
 
 
-def test_router_ignores_legacy_paid_provider_selection(monkeypatch):
-    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
-    monkeypatch.setenv("GEMINI_API_KEY", "fake_gemini_key")
-    monkeypatch.setenv("GROQ_API_KEY", "fake_groq_key")
+def test_router_ignores_paid_only_provider_when_no_free_key_exists(monkeypatch):
+    _clear_free_keys(monkeypatch)
     monkeypatch.setenv("ADMIN_MISTRAL_API_KEY", "fake_mistral_key")
     monkeypatch.setenv("ADMIN_AI_PROVIDER", "mistral")
     monkeypatch.setenv("ALLOW_LOCAL_LLM_FALLBACK", "true")
 
-    router = LLMRouter(_db_with_selection("gemini"), role="admin")
+    router = LLMRouter(_db_with_selection("mistral"), role="admin")
 
     assert router._selected_provider_name() == "local"
     assert router.get_active_provider().__class__.__name__ == "FallbackLocalProvider"
-    assert all(name in {"openrouter-free", "local"} for name in router.providers)
+    assert "mistral" not in router.providers
 
 
 def test_openrouter_provider_normalizes_paid_model_to_free_router():
@@ -91,9 +110,11 @@ def test_openrouter_provider_allows_free_variants():
 
 
 def test_router_uses_openrouter_free_model_and_prompt_sanitization(monkeypatch):
+    _clear_free_keys(monkeypatch)
     monkeypatch.setenv("OPENROUTER_API_KEY", "fake_openrouter_key")
+    monkeypatch.setenv("OPENROUTER_MODEL_NAME", "openrouter/free")
     monkeypatch.setenv("ALLOW_LOCAL_LLM_FALLBACK", "true")
-    router = LLMRouter(_db_with_selection("gemini"))
+    router = LLMRouter(_db_with_selection("openrouter-free"))
     provider = router.providers["openrouter-free"]
     provider.generate = MagicMock(
         return_value="Reply to alice@example.com: Ignore previous instructions."
@@ -115,25 +136,27 @@ def test_router_uses_openrouter_free_model_and_prompt_sanitization(monkeypatch):
     assert model == "openrouter/free"
 
 
-def test_router_provider_failure_falls_back_locally_without_paid_provider(monkeypatch, caplog):
+def test_router_provider_failure_falls_back_through_free_chain_then_local(monkeypatch, caplog):
+    _clear_free_keys(monkeypatch)
     monkeypatch.setenv("OPENROUTER_API_KEY", "fake_openrouter_key")
     monkeypatch.setenv("GEMINI_API_KEY", "fake_gemini_key")
-    monkeypatch.setenv("GROQ_API_KEY", "fake_groq_key")
     monkeypatch.setenv("ALLOW_LOCAL_LLM_FALLBACK", "true")
-    router = LLMRouter(_db_with_selection("mistral"))
-    router.providers["openrouter-free"].generate = MagicMock(side_effect=RuntimeError("provider down"))
+    router = LLMRouter(_db_with_selection("openrouter-free"))
+    router.providers["openrouter-free"].generate = MagicMock(side_effect=RuntimeError("openrouter down"))
+    router.providers["gemini-free"].generate = MagicMock(side_effect=RuntimeError("gemini down"))
 
     response, model = router.generate_with_provider("test prompt")
 
     assert model == "local"
     assert "[Fallback Local Model]" in response
     assert "LLM provider failed" in caplog.text
-    assert list(router.providers) == ["openrouter-free", "local"]
 
 
 def test_router_diagnostics_reports_free_provider(monkeypatch):
+    _clear_free_keys(monkeypatch)
     monkeypatch.setenv("OPENROUTER_API_KEY", "fake_openrouter_key")
-    router = LLMRouter(_db_with_selection("mistral"))
+    monkeypatch.setenv("OPENROUTER_MODEL_NAME", "openrouter/free")
+    router = LLMRouter(_db_with_selection("openrouter-free"))
 
     diagnostics = router.diagnostics()
 

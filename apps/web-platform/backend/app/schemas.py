@@ -326,12 +326,15 @@ class DashboardMetricUpdate(BaseModel):
     value: str = Field(min_length=1, max_length=80)
 
 
+FreeAIModelChoice = Literal["free-auto", "gemini-free", "openrouter-free", "cloudflare-free", "groq-free", "cohere-free"]
+
+
 class AISettingOut(BaseModel):
-    selected_model: Literal["openrouter-free"]
+    selected_model: FreeAIModelChoice
 
 
 class AISettingUpdate(BaseModel):
-    selected_model: Literal["gemini", "llama3", "deepseek", "groq"]
+    selected_model: FreeAIModelChoice
 
 
 class UploadOut(BaseModel):

@@ -1,9 +1,22 @@
 from __future__ import annotations
 
+import threading
+import time
+
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from .embeddings import embedding_to_json
+
+_CACHE_TTL_SECONDS = 300.0
+_CACHE_LOCK = threading.Lock()
+_COLUMN_EXISTS_CACHE: dict[tuple[int, str], tuple[float, bool]] = {}
+_PGVECTOR_ENABLED_CACHE: dict[tuple[int, str], tuple[float, bool]] = {}
+
+
+def _cache_key(db: Session) -> tuple[int, str]:
+    bind = db.get_bind()
+    return (id(bind), str(getattr(bind, "url", "")))
 
 
 def is_postgres(db: Session) -> bool:
@@ -14,6 +27,12 @@ def is_postgres(db: Session) -> bool:
 def pgvector_column_exists(db: Session) -> bool:
     if not is_postgres(db):
         return False
+    key = _cache_key(db)
+    now = time.monotonic()
+    with _CACHE_LOCK:
+        cached = _COLUMN_EXISTS_CACHE.get(key)
+        if cached is not None and (now - cached[0]) < _CACHE_TTL_SECONDS:
+            return cached[1]
     try:
         exists = db.execute(
             text(
@@ -27,17 +46,31 @@ def pgvector_column_exists(db: Session) -> bool:
                 """
             )
         ).first()
-        return exists is not None
+        result = exists is not None
+        with _CACHE_LOCK:
+            _COLUMN_EXISTS_CACHE[key] = (now, result)
+        return result
     except Exception:
         return False
 
 
 def pgvector_enabled(db: Session) -> bool:
+    if not is_postgres(db):
+        return False
+    key = _cache_key(db)
+    now = time.monotonic()
+    with _CACHE_LOCK:
+        cached = _PGVECTOR_ENABLED_CACHE.get(key)
+        if cached is not None and (now - cached[0]) < _CACHE_TTL_SECONDS:
+            return cached[1]
     if not pgvector_column_exists(db):
         return False
     try:
-        db.execute(text("SELECT 1 FROM pg_extension WHERE extname = 'vector'"))
-        return True
+        ext = db.execute(text("SELECT 1 FROM pg_extension WHERE extname = 'vector'")).first()
+        result = ext is not None
+        with _CACHE_LOCK:
+            _PGVECTOR_ENABLED_CACHE[key] = (now, result)
+        return result
     except Exception:
         return False
 

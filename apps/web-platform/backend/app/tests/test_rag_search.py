@@ -507,3 +507,36 @@ def test_bulk_ingest_propagates_embedding_provider_failure(monkeypatch, db: Sess
     db.refresh(source)
     assert source.indexing_status == "failed"
     assert "embedding provider unavailable" in source.indexing_error
+
+
+def test_pgvector_lookup_is_cached_per_postgres_bind():
+    from app.rag import pgvector_store
+
+    class FakeResult:
+        def first(self):
+            return (1,)
+
+    class FakeBind:
+        url = "postgresql://cache-unit-test"
+
+        class dialect:
+            name = "postgresql"
+
+    class FakeSession:
+        def __init__(self):
+            self.calls = 0
+
+        def get_bind(self):
+            return FakeBind
+
+        def execute(self, _stmt):
+            self.calls += 1
+            return FakeResult()
+
+    fake_db = FakeSession()
+    assert pgvector_store.pgvector_column_exists(fake_db) is True
+    assert pgvector_store.pgvector_column_exists(fake_db) is True
+    assert pgvector_store.pgvector_enabled(fake_db) is True
+    assert pgvector_store.pgvector_enabled(fake_db) is True
+    # Only 2 SQL queries (1x column check, 1x pg_extension check) across 4 helper calls
+    assert fake_db.calls == 2

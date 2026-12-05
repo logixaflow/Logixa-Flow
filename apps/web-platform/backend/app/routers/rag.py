@@ -661,6 +661,7 @@ def rag_status(
     _: dict = Depends(require_admin),
 ) -> dict:
     alert_threshold = _current_alert_threshold()
+    pgvector_is_ready = pgvector_enabled(db)
     return {
         "database_profile": database_profile(),
         "embedding_model": os.getenv("EMBEDDING_MODEL", "models/text-embedding-004"),
@@ -683,8 +684,8 @@ def rag_status(
         "chunk_size": int(os.getenv("RAG_CHUNK_SIZE", "800")),
         "chunk_overlap": int(os.getenv("RAG_CHUNK_OVERLAP", "150")),
         "chunks_total": db.query(models.DocumentEmbedding).count(),
-        "pgvector_enabled": pgvector_enabled(db),
-        "search_backend": "pgvector" if pgvector_enabled(db) else "json_cosine",
+        "pgvector_enabled": pgvector_is_ready,
+        "search_backend": "pgvector" if pgvector_is_ready else "json_cosine",
         "error_metrics": {
             operation: RAGErrorRateMetrics(
                 operation=operation,

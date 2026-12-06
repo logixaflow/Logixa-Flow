@@ -428,3 +428,41 @@ export async function getSystemStatus(token: string): Promise<SystemStatus> {
   const response = await adminFetch("/api/admin/system/status", token);
   return response.json();
 }
+
+export interface LogixaGoogleDriveStatus {
+  oauth_client_configured: boolean;
+  refresh_token_configured: boolean;
+  credentials_json_configured?: boolean;
+  redirect_uri?: string | null;
+  folder_id_configured?: boolean;
+  token_health?: {
+    configured: boolean;
+    valid: boolean;
+    error?: string | null;
+    status_code?: number;
+  };
+}
+
+export async function getGoogleDriveStatus(
+  token: string,
+  verify = true,
+): Promise<LogixaGoogleDriveStatus> {
+  const response = await adminFetch(
+    `/api/integrations/google-drive/status${verify ? "?verify=true" : ""}`,
+    token,
+  );
+  return response.json();
+}
+
+export async function getGoogleDriveAuthorizeUrl(token: string, force = true) {
+  const response = await adminFetch(
+    `/api/integrations/google-drive/authorize${force ? "?force=true" : ""}`,
+    token,
+  );
+  return response.json() as Promise<{
+    status?: string;
+    message?: string;
+    authorization_url?: string;
+    redirect_uri?: string;
+  }>;
+}

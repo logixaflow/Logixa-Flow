@@ -1,8 +1,14 @@
 ﻿"use client";
 
-import { useEffect, useState } from "react";
-import { Settings, Mail, Flag, Shield, Trash2 } from "lucide-react";
-import { API_URL, adminFetch } from "@/components/api";
+import { useCallback, useEffect, useState } from "react";
+import { Settings, Mail, Flag, Shield, Trash2, HardDrive, RefreshCw, ExternalLink } from "lucide-react";
+import {
+  API_URL,
+  adminFetch,
+  getGoogleDriveAuthorizeUrl,
+  getGoogleDriveStatus,
+  type LogixaGoogleDriveStatus,
+} from "@/components/api";
 import { getAdminSessionToken } from "@/lib/adminSession";
 
 export default function AdminSettingsPage() {
@@ -36,8 +42,53 @@ export default function AdminSettingsPage() {
   });
 
   const [saved, setSaved] = useState(false);
+  const [driveStatus, setDriveStatus] = useState<LogixaGoogleDriveStatus | null>(null);
+  const [driveLoading, setDriveLoading] = useState(true);
+  const [driveBusy, setDriveBusy] = useState(false);
+  const [driveError, setDriveError] = useState<string | null>(null);
+
+  const loadDriveStatus = useCallback(async () => {
+    setDriveLoading(true);
+    setDriveError(null);
+    try {
+      const token = await getAdminSessionToken();
+      if (!token) {
+        setDriveStatus(null);
+        return;
+      }
+      const status = await getGoogleDriveStatus(token, true);
+      setDriveStatus(status);
+    } catch (err) {
+      setDriveError(err instanceof Error ? err.message : "Unable to check Google Drive status");
+    } finally {
+      setDriveLoading(false);
+    }
+  }, []);
+
+  const handleReconnectDrive = async () => {
+    setDriveBusy(true);
+    setDriveError(null);
+    try {
+      const token = await getAdminSessionToken();
+      if (!token) {
+        setDriveError("Admin login is required to start Google Drive OAuth.");
+        return;
+      }
+      const res = await getGoogleDriveAuthorizeUrl(token, true);
+      if (res.authorization_url) {
+        window.open(res.authorization_url, "_blank", "noopener,noreferrer");
+      } else {
+        setDriveError(res.message || "Google Drive authorization URL unavailable.");
+      }
+    } catch (err) {
+      setDriveError(err instanceof Error ? err.message : "Failed to start Google Drive OAuth.");
+    } finally {
+      setDriveBusy(false);
+    }
+  };
 
   useEffect(() => {
+    void loadDriveStatus();
     fetch(`${API_URL}/api/settings/ai`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
@@ -46,7 +97,7 @@ export default function AdminSettingsPage() {
         }
       })
       .catch(() => {});
-  }, []);
+  }, [loadDriveStatus]);
 
   const handleSave = async () => {
     localStorage.setItem("logixa_beta_admin_settings", JSON.stringify(settings));
@@ -136,6 +187,59 @@ export default function AdminSettingsPage() {
                   <label className="block text-sm font-medium mb-2 text-[#94A3B8]">Site Description</label>
                   <textarea value={settings.siteDescription} onChange={(e) => setSettings({...settings, siteDescription: e.target.value})} rows={3} className="w-full px-4 py-2 bg-[#0A0F1E] border border-[#1E293B] rounded-lg text-[#E2E8F0] focus:outline-none resize-none" />
                   <p className="mt-1 text-xs text-[#94A3B8]">A short description used in meta tags and admin summaries.</p>
+                </div>
+                <div className="md:col-span-2 rounded-xl border border-[#1E293B] bg-[#0A0F1E] p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <div className="flex items-center gap-2 text-sm font-semibold text-[#E2E8F0]">
+                      <HardDrive className="h-4 w-4 text-[#22D3EE]" />
+                      <span>Google Drive OAuth</span>
+                      <span
+                        className={`rounded px-2 py-0.5 text-[11px] font-mono ${
+                          driveLoading
+                            ? "bg-slate-800 text-slate-300"
+                            : driveStatus?.token_health?.valid
+                              ? "bg-[#10B981]/15 text-[#10B981]"
+                              : "bg-amber-500/15 text-amber-300"
+                        }`}
+                      >
+                        {driveLoading
+                          ? "Checking..."
+                          : driveStatus?.token_health?.valid
+                            ? "Connected"
+                            : "Reconnect Needed"}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-[#94A3B8]">
+                      {driveStatus?.token_health?.valid
+                        ? "Refresh token verified for Drive backups and knowledge exports."
+                        : `Google Drive authorization requires consent${driveStatus?.token_health?.error ? ` (${driveStatus.token_health.error})` : ""}.`}
+                    </p>
+                    {driveError && <p className="mt-1 text-xs text-amber-300">{driveError}</p>}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => void loadDriveStatus()}
+                      disabled={driveLoading || driveBusy}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#1E293B] px-3 py-2 text-xs text-[#94A3B8] hover:text-[#E2E8F0] disabled:opacity-50"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${driveLoading ? "animate-spin" : ""}`} />
+                      Verify
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleReconnectDrive()}
+                      disabled={driveBusy}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#22D3EE]/15 border border-[#22D3EE]/40 px-3.5 py-2 text-xs font-semibold text-[#22D3EE] hover:bg-[#22D3EE]/25 disabled:opacity-50"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      {driveBusy
+                        ? "Starting..."
+                        : driveStatus?.refresh_token_configured
+                          ? "Reconnect Google Drive"
+                          : "Connect Google Drive"}
+                    </button>
+                  </div>
                 </div>
               </div>
             </section>

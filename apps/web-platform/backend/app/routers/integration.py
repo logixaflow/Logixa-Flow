@@ -1,8 +1,17 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
+import base64
+import hashlib
+import hmac
+import html
 import os
 import re
+import time
 from typing import Optional
+from urllib.parse import urlencode
+
+import requests
 
 from .. import schemas, models
 from ..cache import rate_limiter
@@ -414,4 +423,166 @@ def set_integration_catalog_enabled(
         setting.value = str(enabled).lower()
     db.commit()
     return _integration_catalog_item(db, item)
+
+
+def _drive_env(*names: str) -> str:
+    for name in names:
+        val = os.getenv(name, "").strip()
+        if val:
+            return val
+    return ""
+
+
+def _drive_state_secret() -> bytes:
+    secret = _drive_env("GOOGLE_OAUTH_STATE_SECRET", "JWT_SECRET", "GOOGLE_CLIENT_SECRET")
+    if not secret:
+        raise RuntimeError("GOOGLE_OAUTH_STATE_SECRET or JWT_SECRET is required")
+    return secret.encode("utf-8")
+
+
+def _sign_drive_state(ttl_seconds: int = 600) -> str:
+    issued = str(int(time.time()))
+    sig = hmac.new(_drive_state_secret(), issued.encode("ascii"), hashlib.sha256).hexdigest()
+    return base64.urlsafe_b64encode(f"{issued}.{sig}".encode("ascii")).decode("ascii").rstrip("=")
+
+
+def _verify_drive_state(state: str, max_age_seconds: int = 600) -> bool:
+    try:
+        padded = state + "=" * (-len(state) % 4)
+        raw = base64.urlsafe_b64decode(padded.encode("ascii")).decode("ascii")
+        issued_str, sig = raw.split(".", 1)
+        issued = int(issued_str)
+    except Exception:
+        return False
+    if abs(int(time.time()) - issued) > max_age_seconds:
+        return False
+    try:
+        expected = hmac.new(_drive_state_secret(), issued_str.encode("ascii"), hashlib.sha256).hexdigest()
+    except RuntimeError:
+        return False
+    return hmac.compare_digest(sig, expected)
+
+
+@router.get("/integrations/google-drive/status")
+def google_drive_status(
+    verify: bool = False,
+    _: dict = Depends(require_admin),
+) -> dict:
+    client_id = _drive_env("GOOGLE_CLIENT_ID", "GOOGLE_DRIVE_CLIENT_ID")
+    client_secret = _drive_env("GOOGLE_CLIENT_SECRET", "GOOGLE_DRIVE_CLIENT_SECRET")
+    redirect_uri = _drive_env("GOOGLE_DRIVE_REDIRECT_URI", "GOOGLE_REDIRECT_URI")
+    refresh_token = _drive_env("GOOGLE_DRIVE_REFRESH_TOKEN", "GOOGLE_REFRESH_TOKEN")
+    creds_json = bool(_drive_env("GOOGLE_DRIVE_CREDENTIALS_JSON"))
+    payload: dict[str, object] = {
+        "oauth_client_configured": bool(client_id and client_secret and redirect_uri),
+        "refresh_token_configured": bool(refresh_token),
+        "credentials_json_configured": creds_json,
+        "redirect_uri": redirect_uri or None,
+        "folder_id_configured": bool(_drive_env("GOOGLE_DRIVE_FOLDER_ID", "GOOGLE_DRIVE_EXPORT_FOLDER_ID")),
+    }
+    if verify:
+        if not (client_id and client_secret and refresh_token):
+            payload["token_health"] = {"configured": False, "valid": False, "error": "missing_credentials"}
+        else:
+            try:
+                resp = requests.post(
+                    "https://oauth2.googleapis.com/token",
+                    data={
+                        "client_id": client_id,
+                        "client_secret": client_secret,
+                        "refresh_token": refresh_token,
+                        "grant_type": "refresh_token",
+                    },
+                    timeout=(4, 8),
+                )
+                if resp.status_code == 200:
+                    payload["token_health"] = {"configured": True, "valid": True, "error": None}
+                else:
+                    data = resp.json() if "json" in resp.headers.get("content-type", "") else {}
+                    payload["token_health"] = {
+                        "configured": True,
+                        "valid": False,
+                        "status_code": resp.status_code,
+                        "error": str(data.get("error") or f"http_{resp.status_code}"),
+                    }
+            except requests.RequestException as exc:
+                payload["token_health"] = {"configured": True, "valid": False, "error": type(exc).__name__}
+    return payload
+
+
+@router.get("/integrations/google-drive/authorize")
+def google_drive_authorize(
+    force: bool = False,
+    redirect: bool = False,
+    _: dict = Depends(require_admin),
+):
+    client_id = _drive_env("GOOGLE_CLIENT_ID", "GOOGLE_DRIVE_CLIENT_ID")
+    client_secret = _drive_env("GOOGLE_CLIENT_SECRET", "GOOGLE_DRIVE_CLIENT_SECRET")
+    redirect_uri = _drive_env("GOOGLE_DRIVE_REDIRECT_URI", "GOOGLE_REDIRECT_URI")
+    refresh_token = _drive_env("GOOGLE_DRIVE_REFRESH_TOKEN", "GOOGLE_REFRESH_TOKEN")
+    if refresh_token and not force:
+        return {
+            "status": "configured",
+            "message": "Google Drive refresh token is already set. Pass ?force=true to re-consent.",
+        }
+    if not (client_id and client_secret and redirect_uri):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_DRIVE_REDIRECT_URI are required",
+        )
+    params = {
+        "client_id": client_id,
+        "redirect_uri": redirect_uri,
+        "response_type": "code",
+        "scope": "https://www.googleapis.com/auth/drive.file",
+        "access_type": "offline",
+        "prompt": "consent",
+        "include_granted_scopes": "true",
+        "state": _sign_drive_state(),
+    }
+    url = "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(params)
+    if redirect:
+        return RedirectResponse(url=url, status_code=302)
+    return {"authorization_url": url, "redirect_uri": redirect_uri}
+
+
+@router.get("/integrations/google-drive/callback", response_class=HTMLResponse)
+def google_drive_callback(code: str, state: str) -> HTMLResponse:
+    if not _verify_drive_state(state):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="OAuth state is invalid or expired")
+    client_id = _drive_env("GOOGLE_CLIENT_ID", "GOOGLE_DRIVE_CLIENT_ID")
+    client_secret = _drive_env("GOOGLE_CLIENT_SECRET", "GOOGLE_DRIVE_CLIENT_SECRET")
+    redirect_uri = _drive_env("GOOGLE_DRIVE_REDIRECT_URI", "GOOGLE_REDIRECT_URI")
+    if not (client_id and client_secret and redirect_uri):
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Google Drive OAuth is not configured")
+    try:
+        resp = requests.post(
+            "https://oauth2.googleapis.com/token",
+            data={
+                "code": code,
+                "client_id": client_id,
+                "client_secret": client_secret,
+                "redirect_uri": redirect_uri,
+                "grant_type": "authorization_code",
+            },
+            timeout=(5, 15),
+        )
+    except requests.RequestException as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Google OAuth token exchange failed") from exc
+    if resp.status_code >= 400:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Google OAuth token exchange rejected")
+    token_data = resp.json()
+    refresh_token = str(token_data.get("refresh_token") or "").strip()
+    if not refresh_token:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Google did not return a refresh_token; revoke consent and re-authorize.",
+        )
+    body = (
+        "<h2>Logixa Flow Google Drive Authorization Complete</h2>"
+        "<p>Copy this refresh token into Render env var <code>GOOGLE_DRIVE_REFRESH_TOKEN</code> "
+        "(and update local <code>04_Logixa-Flow_ENV.txt</code>):</p>"
+        f"<textarea readonly rows='6' cols='100'>{html.escape(refresh_token)}</textarea>"
+    )
+    return HTMLResponse(content=body, headers={"Cache-Control": "no-store"})
 

@@ -67,3 +67,51 @@ def test_google_drive_credentials_reject_invalid_json(monkeypatch: pytest.Monkey
 
     with pytest.raises(RuntimeError, match="valid authorized-user OAuth JSON"):
         storage._google_drive_credentials()
+
+
+def test_google_drive_credentials_fallback_to_env_vars(monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, object] = {}
+
+    def fake_from_authorized_user_info(data: dict[str, object], scopes: list[str] | None = None):
+        captured["data"] = data
+        captured["scopes"] = scopes
+        return object()
+
+    monkeypatch.delenv("GOOGLE_DRIVE_CREDENTIALS_JSON", raising=False)
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "env-client-id")
+    monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "env-client-secret")
+    monkeypatch.setenv("GOOGLE_DRIVE_REFRESH_TOKEN", "env-refresh-token")
+    monkeypatch.setattr(Credentials, "from_authorized_user_info", staticmethod(fake_from_authorized_user_info))
+
+    assert storage._google_drive_credentials() is not None
+    assert captured["data"]["client_id"] == "env-client-id"
+    assert captured["data"]["refresh_token"] == "env-refresh-token"
+    assert captured["scopes"] is None
+
+
+def test_google_drive_oauth_authorize_and_callback_validation(monkeypatch: pytest.MonkeyPatch) -> None:
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.routers import integration
+
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "cid")
+    monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "csec")
+    monkeypatch.setenv("GOOGLE_DRIVE_REDIRECT_URI", "https://logixa-flow.onrender.com/api/integrations/google-drive/callback")
+    monkeypatch.setenv("GOOGLE_DRIVE_REFRESH_TOKEN", "expired-tok")
+    monkeypatch.setenv("GOOGLE_OAUTH_STATE_SECRET", "state-secret-key-for-tests")
+    app.dependency_overrides[integration.require_admin] = lambda: {"sub": "admin-1", "role": "admin"}
+    try:
+        client = TestClient(app)
+        res = client.get("/api/integrations/google-drive/authorize?force=true")
+        assert res.status_code == 200
+        assert "prompt=consent" in res.json()["authorization_url"]
+
+        status_res = client.get("/api/integrations/google-drive/status")
+        assert status_res.status_code == 200
+        assert status_res.json()["oauth_client_configured"] is True
+        assert "expired-tok" not in status_res.text
+
+        bad_cb = client.get("/api/integrations/google-drive/callback?code=abc&state=invalid")
+        assert bad_cb.status_code == 400
+    finally:
+        app.dependency_overrides.clear()

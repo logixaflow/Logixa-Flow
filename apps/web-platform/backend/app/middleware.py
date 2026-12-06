@@ -104,8 +104,8 @@ async def gateway_secret_middleware(request: Request, call_next):
         logger.warning("GATEWAY_SECRET not set; gateway enforcement is disabled")
         return await call_next(request)
 
-    # Health check is exempt so Render's health pinger doesn't need the header
-    if request.url.path in {"/health", "/", "/docs", "/openapi.json", "/redoc"}:
+    # Health check and cryptographic-state OAuth callbacks are exempt from the edge header.
+    if request.url.path in {"/health", "/", "/docs", "/openapi.json", "/redoc", "/api/integrations/google-drive/callback"}:
         return await call_next(request)
 
     incoming = request.headers.get("X-Logixa-Gateway-Secret", "")

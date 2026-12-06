@@ -329,6 +329,19 @@ def _google_drive_credentials():
 
     raw = os.getenv("GOOGLE_DRIVE_CREDENTIALS_JSON", "").strip()
     if not raw:
+        client_id = (os.getenv("GOOGLE_CLIENT_ID", "") or os.getenv("GOOGLE_DRIVE_CLIENT_ID", "")).strip()
+        client_secret = (os.getenv("GOOGLE_CLIENT_SECRET", "") or os.getenv("GOOGLE_DRIVE_CLIENT_SECRET", "")).strip()
+        refresh_token = (os.getenv("GOOGLE_DRIVE_REFRESH_TOKEN", "") or os.getenv("GOOGLE_REFRESH_TOKEN", "")).strip()
+        if client_id and client_secret and refresh_token:
+            return Credentials.from_authorized_user_info(
+                {
+                    "client_id": client_id,
+                    "client_secret": client_secret,
+                    "refresh_token": refresh_token,
+                    "token_uri": "https://oauth2.googleapis.com/token",
+                },
+                scopes=None,
+            )
         raise RuntimeError("GOOGLE_DRIVE_CREDENTIALS_JSON is required for Google Drive exports")
     try:
         data = json.loads(raw)

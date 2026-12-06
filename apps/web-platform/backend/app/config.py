@@ -102,7 +102,12 @@ def upload_storage_configured() -> bool:
         "cloudinary": all(env_configured(key) for key in ("CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET")),
         "supabase": all(env_configured(key) for key in ("SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_STORAGE_BUCKET")),
         "b2": all(env_configured(key) for key in S3_ENV_KEYS),
-        "google_drive": env_configured("GOOGLE_DRIVE_CREDENTIALS_JSON"),
+        "google_drive": env_configured("GOOGLE_DRIVE_CREDENTIALS_JSON")
+        or (
+            (env_configured("GOOGLE_CLIENT_ID") or env_configured("GOOGLE_DRIVE_CLIENT_ID"))
+            and (env_configured("GOOGLE_CLIENT_SECRET") or env_configured("GOOGLE_DRIVE_CLIENT_SECRET"))
+            and (env_configured("GOOGLE_DRIVE_REFRESH_TOKEN") or env_configured("GOOGLE_REFRESH_TOKEN"))
+        ),
     }
     primary = os.getenv("UPLOAD_STORAGE_BACKEND", "local").strip().lower()
     fallbacks = [item.strip().lower() for item in os.getenv("STORAGE_FALLBACK_BACKENDS", "").split(",") if item.strip()]

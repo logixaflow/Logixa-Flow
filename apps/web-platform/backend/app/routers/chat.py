@@ -14,6 +14,11 @@ from ..llm.router import LLMRouter
 from ..security import require_admin
 from ..cache import cache_client, rate_limiter
 from ..config import ai_enabled_for_role
+from ..services.brain_teaching import (
+    build_unified_admin_context,
+    is_teach_command,
+    teach_brain_entry,
+)
 
 router = APIRouter()
 
@@ -107,7 +112,18 @@ def chat_query(
     db.commit()
     db.refresh(user_message)
     
-    ai_response = generate_ai_response(request.query, request.context, request.agent_id, db, role="admin")
+    if is_teach_command(request.query):
+        taught = teach_brain_entry(db, owner_id, text=request.query)
+        ai_response = {
+            "role": "agent",
+            "content": taught["message"],
+            "agent_id": request.agent_id or "brain-teach",
+            "model_used": "brain-teach",
+            "tokens_used": 0,
+            "cost_estimate": Decimal("0"),
+        }
+    else:
+        ai_response = generate_ai_response(request.query, request.context, request.agent_id, db, role="admin")
     
     # Save agent message
     agent_message = models.ChatMessage(
@@ -241,8 +257,8 @@ def generate_ai_response(
     for message in context[-6:]:
         context_lines.append(f"{message.role}: {message.content}")
 
-    # Build brain-aware system prompt for admin sessions
-    brain_prefix = _build_brain_system_prompt(db) if role == "admin" else ""
+    # Build unified brain context (Soul + Synthesis + Approved Memories + Top-K RAG)
+    brain_prefix = build_unified_admin_context(db, query, _build_brain_system_prompt(db)) if role == "admin" else ""
 
     base_instruction = (
         "You are Logixa Flow's AI assistant for Myanmar supply-chain intelligence. "

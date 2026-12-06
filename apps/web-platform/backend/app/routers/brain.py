@@ -445,3 +445,29 @@ def generate_blog_draft(
         source_synthesis_id=synthesis.id,
         generated_at=utc_now().isoformat(),
     )
+
+
+class BrainTeachIn(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+    mode: str = Field(default="auto", pattern=r"^(auto|rule|note)$")
+    key: str | None = Field(default=None, max_length=120)
+    title: str | None = Field(default=None, max_length=200)
+
+
+@router.post("/teach", status_code=status.HTTP_201_CREATED)
+def teach_brain(
+    payload: BrainTeachIn,
+    db: Session = Depends(get_db),
+    admin: dict = Depends(require_admin),
+):
+    """Teach the Brain a permanent Soul rule or approved factual memory with zero LLM quota."""
+    from ..services.brain_teaching import teach_brain_entry
+
+    return teach_brain_entry(
+        db,
+        actor=admin.get("sub", "admin"),
+        text=payload.text,
+        mode=payload.mode,
+        key=payload.key,
+        title=payload.title,
+    )

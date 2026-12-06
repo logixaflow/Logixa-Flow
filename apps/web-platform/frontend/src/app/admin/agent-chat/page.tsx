@@ -282,7 +282,9 @@ export default function AdminAgentChatPage() {
                 />
               </div>
             </div>
-            <p className="text-muted mt-3">Admin chat with a local draft and owner-scoped persisted sessions. Live monitoring is unavailable.</p>
+            <p className="text-muted mt-3">
+              Unified Brain admin chat (Soul rules + Approved Memories + RAG). Type <code className="text-cyan-300">/teach key = rule</code> or <code className="text-cyan-300">remember: fact</code> to teach immediately without using AI quota.
+            </p>
           </div>
           {messages.length > 0 && (
             <button

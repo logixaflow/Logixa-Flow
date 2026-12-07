@@ -179,7 +179,7 @@ export default function AdminSettingsPage() {
                     <option value="openrouter-free">OpenRouter (:free Router)</option>
                     <option value="cloudflare-free">Cloudflare Workers AI (@cf/meta/llama-3.1-8b-instruct)</option>
                     <option value="groq-free">Groq LPU (qwen/qwen3.8-27b)</option>
-                    <option value="cohere-free">Cohere Trial (command-r-08-2024)</option>
+                    <option value="cohere-free">Cohere Trial (command-a-03-2025)</option>
                   </select>
                   <p className="mt-1 text-xs text-[#94A3B8]">Synced to backend /api/settings/ai; strictly enforces zero-cost free providers.</p>
                 </div>

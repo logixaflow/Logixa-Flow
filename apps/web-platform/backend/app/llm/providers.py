@@ -1,7 +1,18 @@
 from abc import ABC, abstractmethod
 import os
 import requests
+import time
 from typing import Optional
+
+
+def _provider_timeout(default: float = 18.0) -> float:
+    raw = clean_env_value("LLM_PROVIDER_TIMEOUT_SECONDS")
+    if raw:
+        try:
+            return max(5.0, float(raw))
+        except ValueError:
+            pass
+    return default
 
 
 def clean_env_value(name: str) -> Optional[str]:
@@ -60,7 +71,7 @@ class GeminiProvider(LLMProvider):
         }
         payload = {"contents": [{"parts": [{"text": prompt}]}]}
         
-        resp = requests.post(url, json=payload, headers=headers, timeout=60)
+        resp = requests.post(url, json=payload, headers=headers, timeout=_provider_timeout())
         resp.raise_for_status()
         data = resp.json()
         return data["candidates"][0]["content"]["parts"][0]["text"]
@@ -69,7 +80,7 @@ class OpenRouterProvider(LLMProvider):
     DEFAULT_FREE_FALLBACKS = (
         "nvidia/nemotron-3-ultra-550b-a55b:free",
         "google/gemma-4-31b-it:free",
-        "nvidia/nemotron-3-nano-30b-a3b-reasoning:free",
+        "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
         "openrouter/free",
     )
 
@@ -102,14 +113,23 @@ class OpenRouterProvider(LLMProvider):
             "X-Title": "Logixa Flow",
         }
         candidates = [self.model] + [m for m in self.DEFAULT_FREE_FALLBACKS if m != self.model]
+        max_total = clean_env_value("OPENROUTER_MAX_TOTAL_SECONDS")
+        try:
+            budget_seconds = max(8.0, float(max_total)) if max_total else 22.0
+        except ValueError:
+            budget_seconds = 22.0
+        deadline = time.monotonic() + budget_seconds
+        per_req_timeout = min(_provider_timeout(), 14.0)
         last_exc: Optional[Exception] = None
-        for candidate in candidates:
+        for idx, candidate in enumerate(candidates):
+            if idx > 0 and time.monotonic() >= deadline:
+                break
             try:
                 payload = {
                     "model": candidate,
                     "messages": [{"role": "user", "content": prompt}],
                 }
-                resp = requests.post(url, json=payload, headers=headers, timeout=60)
+                resp = requests.post(url, json=payload, headers=headers, timeout=per_req_timeout)
                 resp.raise_for_status()
                 content = resp.json()["choices"][0]["message"]["content"]
                 if content:
@@ -147,7 +167,7 @@ class GroqProvider(LLMProvider):
             "model": self.model,
             "messages": [{"role": "user", "content": prompt}]
         }
-        resp = requests.post(url, json=payload, headers=headers, timeout=30)
+        resp = requests.post(url, json=payload, headers=headers, timeout=_provider_timeout())
         resp.raise_for_status()
         return resp.json()["choices"][0]["message"]["content"]
 
@@ -178,7 +198,7 @@ class CerebrasProvider(LLMProvider):
             "model": self.model,
             "messages": [{"role": "user", "content": prompt}]
         }
-        resp = requests.post(url, json=payload, headers=headers, timeout=60)
+        resp = requests.post(url, json=payload, headers=headers, timeout=_provider_timeout())
         resp.raise_for_status()
         return resp.json()["choices"][0]["message"]["content"]
 
@@ -203,15 +223,15 @@ class MistralProvider(LLMProvider):
             "model": self.model,
             "messages": [{"role": "user", "content": prompt}]
         }
-        resp = requests.post(url, json=payload, headers=headers, timeout=60)
+        resp = requests.post(url, json=payload, headers=headers, timeout=_provider_timeout())
         resp.raise_for_status()
         return resp.json()["choices"][0]["message"]["content"]
 
 
 class CohereProvider(LLMProvider):
     def __init__(self, model: Optional[str] = None, api_key: Optional[str] = None, role: str = "admin"):
-        raw_model = model or clean_env_value("COHERE_MODEL_NAME") or clean_env_value("COHERE_MODEL") or "command-r-08-2024"
-        self.model = "command-r-08-2024" if raw_model == "command-r-plus" else raw_model
+        raw_model = model or clean_env_value("COHERE_MODEL_NAME") or clean_env_value("COHERE_MODEL") or "command-a-03-2025"
+        self.model = "command-a-03-2025" if raw_model in {"command-r-plus", "command-r-08-2024"} else raw_model
         self.api_key = api_key or resolve_provider_key("COHERE_API_KEY", role)
     
     def is_available(self) -> bool:
@@ -230,7 +250,7 @@ class CohereProvider(LLMProvider):
             "model": self.model,
             "messages": [{"role": "user", "content": prompt}]
         }
-        resp = requests.post(url, json=payload, headers=headers, timeout=60)
+        resp = requests.post(url, json=payload, headers=headers, timeout=_provider_timeout())
         resp.raise_for_status()
         data = resp.json()
         parts = data.get("message", {}).get("content", [])
@@ -271,7 +291,7 @@ class CloudflareAIProvider(LLMProvider):
             "User-Agent": "LogixaFlow/1.0",
         }
         payload = {"messages": [{"role": "user", "content": prompt}]}
-        resp = requests.post(url, json=payload, headers=headers, timeout=60)
+        resp = requests.post(url, json=payload, headers=headers, timeout=_provider_timeout())
         resp.raise_for_status()
         data = resp.json()
         result = data.get("result") or {}
@@ -301,6 +321,6 @@ class NvidiaNimProvider(LLMProvider):
             "model": self.model,
             "messages": [{"role": "user", "content": prompt}]
         }
-        resp = requests.post(url, json=payload, headers=headers, timeout=60)
+        resp = requests.post(url, json=payload, headers=headers, timeout=_provider_timeout())
         resp.raise_for_status()
         return resp.json()["choices"][0]["message"]["content"]

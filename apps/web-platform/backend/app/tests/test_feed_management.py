@@ -414,3 +414,49 @@ def test_rss_body_recovery_flows_into_rag_chunks(db, monkeypatch):
     ).all()
     assert chunks_written == len(chunks) > 0
     assert any("diversified suppliers" in chunk.content for chunk in chunks)
+
+
+def test_import_rss_feed_uses_content_encoded_and_skips_unextractable(db, monkeypatch):
+    from .. import integration_service
+
+    long_body = (
+        "Global container shipping schedules improved this quarter across major Asian "
+        "transshipment hubs while cold-chain freight visibility platforms cut dwell time "
+        "across port terminals and inland customs bonded warehouses."
+    )
+    xml_payload = f"""<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <item>
+      <title>Good Publisher Article</title>
+      <link>https://publisher.example.test/good</link>
+      <description>Short summary</description>
+      <content:encoded><![CDATA[<p>{long_body}</p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Google News JS Wrapper</title>
+      <link>https://news.google.com/rss/articles/CBMiTEST</link>
+      <description>Headline only</description>
+    </item>
+  </channel>
+</rss>""".encode("utf-8")
+
+    class FakeResp:
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self, _n):
+            return xml_payload
+
+    monkeypatch.setattr(integration_service, "_validate_rss_url", lambda url: url)
+    monkeypatch.setattr(integration_service._RSS_OPENER, "open", lambda *_a, **_kw: FakeResp())
+    monkeypatch.setattr(integration_service, "_fetch_article_text", lambda _url: "")
+
+    imported, skipped = integration_service.import_rss_feed(db, "https://publisher.example.test/feed")
+    assert imported == 1
+    assert skipped == 1
+    rows = db.query(models.IntelligenceSource).all()
+    assert len(rows) == 1
+    assert rows[0].title == "Good Publisher Article"
+    assert len(rows[0].content_text) >= 200

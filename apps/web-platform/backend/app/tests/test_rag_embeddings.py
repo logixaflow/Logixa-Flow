@@ -32,10 +32,10 @@ def test_embeddings_call_only_free_openrouter_embedding_model(monkeypatch) -> No
 
     vector, model = embeddings.embed_text("short text")
 
-    assert model == "liquid/lfm-2.5-embedding-350m:free"
+    assert model == "nvidia/nemotron-3.5-embed-1b:free"
     assert len(vector) == embeddings.EMBEDDING_DIMENSIONS
     assert post.call_args.args[0] == "https://openrouter.ai/api/v1/embeddings"
-    assert post.call_args.kwargs["json"]["model"] == "liquid/lfm-2.5-embedding-350m:free"
+    assert post.call_args.kwargs["json"]["model"] == "nvidia/nemotron-3.5-embed-1b:free"
     assert post.call_args.kwargs["json"]["dimensions"] == embeddings.EMBEDDING_DIMENSIONS
 
 

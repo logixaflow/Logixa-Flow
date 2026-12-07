@@ -16,7 +16,7 @@ import requests
 logger = logging.getLogger(__name__)
 
 EMBEDDING_DIMENSIONS = int(os.getenv("EMBEDDING_DIMENSIONS", "768"))
-FREE_EMBEDDING_MODEL = "liquid/lfm-2.5-embedding-350m:free"
+FREE_EMBEDDING_MODEL = "nvidia/nemotron-3.5-embed-1b:free"
 VOYAGE_EMBEDDING_MODEL = os.getenv("VOYAGE_EMBEDDING_MODEL", "voyage-3-lite")
 VOYAGE_EMBEDDING_DIMENSIONS = 512
 
@@ -102,6 +102,27 @@ def embed_text(text: str) -> tuple[list[float], str]:
         except Exception as exc:
             # Never switch to Gemini or another paid embedding API on failure.
             fallback_reason = f"unexpected_error:{exc.__class__.__name__}"
+    cohere_key = os.getenv("COHERE_API_KEY", "").strip()
+    if cohere_key and EMBEDDING_DIMENSIONS in (256, 512, 768, 1024, 1536, 2048):
+        try:
+            response = requests.post(
+                "https://api.cohere.com/v2/embed",
+                headers={"Authorization": f"Bearer {cohere_key}", "Content-Type": "application/json"},
+                json={
+                    "texts": [(text or "")[:4000]],
+                    "model": "embed-v4.0",
+                    "output_dimension": EMBEDDING_DIMENSIONS,
+                    "input_type": "search_document",
+                },
+                timeout=18,
+            )
+            if response.status_code == 200:
+                body = response.json()
+                embeddings = body.get("embeddings", {}).get("float", [])
+                if embeddings and len(embeddings[0]) == EMBEDDING_DIMENSIONS:
+                    return [float(v) for v in embeddings[0]], "cohere:embed-v4.0"
+        except Exception as exc:
+            fallback_reason = f"{fallback_reason}:cohere_{exc.__class__.__name__}"
     logger.warning(
         "RAG embedding using deterministic hash fallback; reason=%s configured_dimensions=%s",
         fallback_reason,

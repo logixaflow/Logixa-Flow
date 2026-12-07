@@ -179,3 +179,29 @@ def test_router_sanitizes_provider_error_secrets():
     assert "gsk_exampleSecret" not in sanitized
     assert "hf_exampleSecret" not in sanitized
     assert "key=[redacted]" in sanitized
+
+
+def test_openrouter_respects_budget_and_timeout(monkeypatch):
+    import requests
+    from ..llm import providers as llm_providers
+
+    monkeypatch.setenv("LLM_PROVIDER_TIMEOUT_SECONDS", "12")
+    monkeypatch.setenv("OPENROUTER_MAX_TOTAL_SECONDS", "8")
+    calls = []
+    clock = iter([0.0, 9.0, 10.0])
+
+    monkeypatch.setattr(llm_providers.time, "monotonic", lambda: next(clock, 10.0))
+
+    def fake_post(url, **kwargs):
+        calls.append((kwargs["json"]["model"], kwargs["timeout"]))
+        raise RuntimeError("timed out")
+
+    monkeypatch.setattr(requests, "post", fake_post)
+    provider = OpenRouterProvider(model="google/gemma-4-31b-it:free", api_key="fake-or-key")
+    try:
+        provider.generate("hello")
+        raise AssertionError("expected failure")
+    except RuntimeError:
+        pass
+    assert len(calls) == 1
+    assert calls[0][1] == 12.0

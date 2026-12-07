@@ -33,14 +33,14 @@ services:
       - key: AI_COST_PER_1K
         value: "0"
       - key: EMBEDDING_MODEL
-        value: liquid/lfm-2.5-embedding-350m:free
+        value: nvidia/nemotron-3.5-embed-1b:free
       - key: EMBEDDING_DIMENSIONS
         value: "768"
       - key: EMBEDDING_COST_PER_1K
         value: "0"
-      # Version 2 remains disabled until migration + full Voyage backfill + live RAG checks pass.
+      # Version 2 active: Voyage / Cohere semantic vectors are backfilled and enabled.
       - key: RAG_EMBEDDING_VERSION
-        value: "1"
+        value: "2"
       - key: VOYAGE_API_KEY
         sync: false
       - key: VOYAGE_EMBEDDING_MODEL
@@ -124,7 +124,7 @@ services:
       - key: COHERE_API_KEY
         sync: false
       - key: COHERE_MODEL
-        value: command-r-08-2024
+        value: command-a-03-2025
       - key: MISTRAL_API_KEY
         sync: false
       - key: MISTRAL_MODEL

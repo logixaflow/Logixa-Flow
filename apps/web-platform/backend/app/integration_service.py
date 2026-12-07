@@ -174,9 +174,10 @@ def _fetch_article_text(url: str) -> str:
 
 
 DEFAULT_RSS_FEEDS = [
-    "https://news.google.com/rss/search?q=supply+chain+management&hl=en-US&gl=US&ceid=US:en",
-    "https://news.google.com/rss/search?q=logistics+technology+supply+chain&hl=en-US&gl=US&ceid=US:en",
-    "https://www.supplychaindive.com/feeds/news/",
+    "https://www.freightwaves.com/feed",
+    "https://theloadstar.com/feed/",
+    "https://gcaptain.com/feed/",
+    "https://www.aircargonews.net/feed/",
 ]
 
 
@@ -274,13 +275,21 @@ def import_rss_feed(
             skipped += 1
             continue
         article_text = ""
+        encoded_html = item.findtext("{http://purl.org/rss/1.0/modules/content/}encoded") or ""
+        encoded_text = _extract_article_text(encoded_html) if encoded_html else ""
         if link:
             try:
                 article_text = _fetch_article_text(link)
             except Exception:
-                # Feed discovery remains useful even when a publisher blocks extraction.
-                # Such records remain explicitly unindexable until a body is available.
+                # Feed discovery remains useful when full XML content:encoded is available.
                 article_text = ""
+        if len(encoded_text) > len(article_text):
+            article_text = encoded_text
+        if len(article_text) < 200:
+            # Skip unextractable metadata-only/Google News JS-wrapper items so RAG index
+            # health isn't degraded by unindexable discovery stubs.
+            skipped += 1
+            continue
         db.add(
             models.IntelligenceSource(
                 title=title[:255],
@@ -289,7 +298,7 @@ def import_rss_feed(
                 category=category,
                 trust_level=trust_level,
                 notes=description[:8000],
-                content_text=article_text if len(article_text) >= 200 else "",
+                content_text=article_text,
             )
         )
         imported += 1

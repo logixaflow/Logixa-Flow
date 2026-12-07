@@ -40,10 +40,10 @@ def test_cloudflare_and_cohere_free_providers(monkeypatch):
     assert "/accounts/acct-1/ai/run/@cf/meta/llama-3.1-8b-instruct" in calls[0][0]
 
     co = CohereProvider(model="command-r-plus", api_key="co-key")
-    assert co.model == "command-r-08-2024"
+    assert co.model == "command-a-03-2025"
     assert co.generate("hi") == "cohere ok"
     assert calls[1][0] == "https://api.cohere.com/v2/chat"
-    assert calls[1][1]["model"] == "command-r-08-2024"
+    assert calls[1][1]["model"] == "command-a-03-2025"
 
 
 def test_router_fails_over_across_free_tier_providers(monkeypatch):

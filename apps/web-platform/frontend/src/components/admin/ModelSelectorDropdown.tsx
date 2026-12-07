@@ -52,8 +52,8 @@ export const AI_MODELS: AIModelOption[] = [
   },
   {
     id: "cohere-free",
-    name: "Cohere Command-R",
-    provider: "command-r-08-2024",
+    name: "Cohere Command-A",
+    provider: "command-a-03-2025",
     tier: "FREE",
     description: "Free trial multilingual & RAG-grounded synthesis",
   },

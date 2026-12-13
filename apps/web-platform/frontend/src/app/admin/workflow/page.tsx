@@ -35,7 +35,7 @@ import { API_URL } from "@/components/api";
 import NodeInspectorDrawer, { type ServiceNodeData } from "./NodeInspectorDrawer";
 import "./page.css";
 
-// ─── 8-Stage Enterprise Logistics Pipeline Definition ────────────
+// ─── 8-Stage logistics workflow simulation template ──────────────
 interface PipelineStage {
   id: string;
   stageNumber: number;
@@ -146,28 +146,28 @@ const INITIAL_STAGES: PipelineStage[] = [
   {
     id: "stage-6",
     stageNumber: 6,
-    name: "Automated Carrier RFQ & Dispatch",
-    engine: "FreightOS + Project44 Direct API",
-    description: "Issues automated spot tenders and confirms bookings across digital carrier networks.",
-    detail: "Executes EDI 301 / API booking requests under target contract tariffs.",
+    name: "Carrier RFQ & Dispatch Planning",
+    engine: "Carrier connector template (not connected)",
+    description: "Models an RFQ and dispatch decision; no tender, booking, or carrier request is sent from this simulator.",
+    detail: "Use as an approval-ready plan until carrier credentials and an explicit execution adapter are configured.",
     latency: "2.2s",
     icon: Truck,
     enabled: true,
     status: "idle",
     parameters: {
-      carrierProtocols: "EDI 204/301, REST Webhooks, AS2 Connector",
-      contractRateFallback: "Enabled (Primary Carrier Ceiling)",
-      rfqWindowMinutes: "15 minutes auto-award",
-      allocatedCarriers: "Maersk, MSC, Hapag-Lloyd, CMA CGM, BNSF",
+      carrierProtocols: "Planned: EDI 204/301, REST webhooks, AS2",
+      contractRateFallback: "Simulation only",
+      rfqWindowMinutes: "15 minute scenario window",
+      allocatedCarriers: "Example carrier routing set",
     },
   },
   {
     id: "stage-7",
     stageNumber: 7,
-    name: "Milestone Telemetry & IoT Tracker",
-    engine: "Carrier AIS & Port Webhook Mesh",
-    description: "Aggregates real-time GPS telemetry, geofence arrivals, and port terminal gate moves.",
-    detail: "Maintains immutable timestamped voyage logs and ETA predictions.",
+    name: "Milestone Telemetry Planning",
+    engine: "Telemetry connector template (not connected)",
+    description: "Models telemetry and milestone handling; this simulator does not claim live vessel, GPS, or port data.",
+    detail: "Connect an approved tracking provider before using these values operationally.",
     latency: "1.6s",
     icon: Radio,
     enabled: true,
@@ -182,19 +182,19 @@ const INITIAL_STAGES: PipelineStage[] = [
   {
     id: "stage-8",
     stageNumber: 8,
-    name: "Financial Settlement & ERP Push",
-    engine: "SAP ERP & Ledger Settlement",
-    description: "Three-way invoice match, freight accrual generation, and financial ledger settlement.",
-    detail: "Dispatches automated payment authorization upon verified delivery POD.",
+    name: "Financial Settlement Planning",
+    engine: "ERP connector template (not connected)",
+    description: "Models invoice matching and settlement steps; no ERP record, payment, or ledger entry is created.",
+    detail: "Require a reviewed ERP integration and human approval before any financial execution.",
     latency: "1.5s",
     icon: DollarSign,
     enabled: true,
     status: "idle",
     parameters: {
-      erpTarget: "SAP S/4HANA TM & NetSuite OneWorld",
-      matchTolerance: "±0.5% Fuel Surcharge Variance",
-      settlementMode: "Automated ACH / Commercial Virtual Card",
-      auditTrail: "WORM Encrypted Ledger Entry",
+      erpTarget: "Example: SAP S/4HANA TM / NetSuite",
+      matchTolerance: "±0.5% scenario variance",
+      settlementMode: "Manual approval required",
+      auditTrail: "Planning-log entry only",
     },
   },
 ];
@@ -208,10 +208,10 @@ export default function AdminWorkflowPage() {
   const [canvasInspectNode, setCanvasInspectNode] = useState<Node<ServiceNodeData> | null>(null);
 
   const [logs, setLogs] = useState<string[]>([
-    `[${new Date().toLocaleTimeString()}] [ORCHESTRATOR] Logixa Flow Autonomous Pipeline initialized.`,
-    `[${new Date().toLocaleTimeString()}] [TELEMETRY] 8 enterprise stages loaded and verified.`,
+    `[${new Date().toLocaleTimeString()}] [ORCHESTRATOR] Logixa workflow simulator initialized.`,
+    `[${new Date().toLocaleTimeString()}] [TELEMETRY] 8 workflow templates loaded.`,
     `[${new Date().toLocaleTimeString()}] [ROUTING] Stage 5 [Sanctions & Fraud Guard] enabled with auto-bypass capability.`,
-    `[${new Date().toLocaleTimeString()}] [STATUS] Ready for containerized dispatch simulation.`,
+    `[${new Date().toLocaleTimeString()}] [STATUS] Ready for local planning simulation; no external connector will run.`,
   ]);
 
   const activeStage = useMemo(
@@ -298,7 +298,7 @@ export default function AdminWorkflowPage() {
     }
 
     setLogs((l) => [
-      `[${new Date().toLocaleTimeString()}] [COMPLETE] Autonomous logistics pipeline executed successfully. All telemetry logged.`,
+      `[${new Date().toLocaleTimeString()}] [COMPLETE] Workflow simulation completed. No external carrier, ERP, payment, or telemetry action was sent.`,
       ...l,
     ]);
 
@@ -360,11 +360,11 @@ export default function AdminWorkflowPage() {
               Pipeline Orchestration
             </span>
             <span className="rounded-full bg-slate-800/80 border border-slate-700/80 px-2.5 py-0.5 text-[11px] font-medium text-slate-400">
-              8 Enterprise Stages
+              8 Planning Stages
             </span>
           </div>
           <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            Autonomous Logistics Workflows
+            Logistics Workflow Simulator
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-slate-400">
             Multi-modal freight intelligence, tariff classification, automated carrier RFQ, and ERP settlement.

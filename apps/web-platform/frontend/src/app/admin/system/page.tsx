@@ -90,27 +90,27 @@ export default function AdminSystemPage() {
       <section className="admin-metric-grid">
         <article className="admin-metric-card cyan card-gradient-hover">
           <span>AI Key</span>
-          <strong>{status?.ai_key_configured ? "Ready" : "Local"}</strong>
+          <strong>{status ? (status.ai_key_configured ? "Ready" : "Not configured") : "Unavailable"}</strong>
         </article>
         <article className="admin-metric-card orange card-gradient-hover">
           <span>Scheduler</span>
-          <strong>{status?.scheduler_enabled ? "On" : "Off"}</strong>
+          <strong>{status ? (status.scheduler_enabled ? "On" : "Off") : "Unavailable"}</strong>
         </article>
         <article className="admin-metric-card cyan card-gradient-hover">
           <span>Sources</span>
-          <strong>{status?.counts.sources ?? 0}</strong>
+          <strong>{status ? status.counts.sources : "Unavailable"}</strong>
         </article>
         <article className="admin-metric-card orange card-gradient-hover">
           <span>Pending</span>
-          <strong>{status?.counts.pending_brain ?? 0}</strong>
+          <strong>{status ? status.counts.pending_brain : "Unavailable"}</strong>
         </article>
         <article className="admin-metric-card cyan card-gradient-hover">
           <span>Agent Runs</span>
-          <strong>{status?.counts.agent_runs ?? 0}</strong>
+          <strong>{status ? status.counts.agent_runs : "Unavailable"}</strong>
         </article>
         <article className="admin-metric-card orange card-gradient-hover">
           <span>Published</span>
-          <strong>{status?.counts.published_posts ?? 0}</strong>
+          <strong>{status ? status.counts.published_posts : "Unavailable"}</strong>
         </article>
         <article className="admin-metric-card cyan card-gradient-hover">
           <span>Cache</span>

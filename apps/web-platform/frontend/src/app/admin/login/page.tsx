@@ -94,7 +94,7 @@ export default function AdminLoginPage() {
           <p className="text-cyan-300 text-sm mt-2">Logixa Flow Management System</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="px-8 py-8 space-y-6">
+      <form method="post" onSubmit={handleSubmit} className="px-8 py-8 space-y-6">
           {error && (
             <div className="bg-red-950/40 border border-red-500/30 rounded-lg p-4 backdrop-blur">
               <p className="text-red-300 text-sm font-medium">{error}</p>

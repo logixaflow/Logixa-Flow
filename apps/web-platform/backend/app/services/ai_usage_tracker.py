@@ -72,6 +72,8 @@ def _sanitize_alert_reason(reason: str) -> str:
 
 
 def _dispatch_quota_alert(project: str, provider: str, reason: str):
+    if os.getenv("ENVIRONMENT", "").strip().lower() in {"test", "testing"} or os.getenv("PYTEST_CURRENT_TEST"):
+        return
     import threading
 
     def _send():

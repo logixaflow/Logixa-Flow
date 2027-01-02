@@ -15,6 +15,8 @@ def _isolate_unit_test_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "QSTASH_DESTINATION_URL",
         "QSTASH_CURRENT_SIGNING_KEY",
         "QSTASH_NEXT_SIGNING_KEY",
+        "TELEGRAM_BOT_TOKEN",
+        "TELEGRAM_CHAT_ID",
         "TELEGRAM_TOPIC_ID",
         "TELEGRAM_ALLOWED_TOPIC_IDS",
         "TELEGRAM_ALLOWED_USER_IDS",

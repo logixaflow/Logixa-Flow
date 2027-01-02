@@ -532,15 +532,25 @@ async def telegram_webhook(request: Request, db: Session = Depends(get_db)) -> d
                 published = db.query(models.Post).filter(models.Post.is_published == True).count()
                 recent = db.query(models.Post).order_by(models.Post.created_at.desc()).limit(5).all()
                 lines = [f"📝 <b>[Logixa] Posts Overview</b>\n", f"📊 Total: <code>{total}</code> | Published: <code>{published}</code>\n"]
+                post_buttons: list[list[dict[str, str]]] = []
                 if recent:
                     lines.append("\n<b>Recent posts:</b>")
                     for p in recent:
                         st = "✅" if p.is_published else "📋"
                         title = html_escape(str(p.title or "Untitled")[:50])
                         lines.append(f"  {st} #{p.id} <code>{title}</code> [{p.status}]")
+                        if not p.is_published and len(post_buttons) < 3:
+                            post_buttons.append([
+                                {"text": f"✅ Approve #{p.id}", "callback_data": f"logixa_blog_appr:{p.id}"},
+                                {"text": f"❌ Reject #{p.id}", "callback_data": f"logixa_blog_disc:{p.id}"},
+                            ])
                 else:
                     lines.append("\n<i>No posts found.</i>")
-                await send_telegram_message("\n".join(lines), topic_id=topic_id)
+                await send_telegram_message(
+                    "\n".join(lines),
+                    topic_id=topic_id,
+                    inline_keyboard=post_buttons or None,
+                )
             except Exception:
                 logger.exception("Telegram /posts failed")
                 await send_telegram_message("⚠️ Could not fetch posts.", topic_id=topic_id)

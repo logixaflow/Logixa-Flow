@@ -29,7 +29,13 @@ from sqlalchemy.orm import Session
 
 def ensure_database_ready():
     """Bootstrap tables and seed required settings for individual pytest runs."""
-    bootstrap_database()
+    try:
+        bootstrap_database()
+    except RuntimeError as exc:
+        if "Alembic revision is unavailable" in str(exc):
+            Base.metadata.create_all(bind=engine)
+        else:
+            raise
 
     db = SessionLocal()
     try:

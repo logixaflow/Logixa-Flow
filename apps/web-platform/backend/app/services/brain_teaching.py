@@ -11,10 +11,12 @@ from .. import models
 from ..rag.search import build_rag_context
 
 _TEACH_PREFIX_RE = re.compile(
-    r"^(?:/teach|remember(?:\s+that)?|မှတ်ထားပါ|မှတ်ထား)\s*[:：\-]?\s*",
+    r"^(?:/teach|remember(?:[ \t]+that)?|မှတ်ထားပါ|မှတ်ထား)(?:[ \t]*[:：\-][ \t]*|[ \t]+|$)",
     re.IGNORECASE,
 )
-_KV_RE = re.compile(r"^([A-Za-z0-9_.\- ]{2,40})\s*(?:=|:)\s*(.+)$")
+_KV_RE = re.compile(
+    r"^([A-Za-z0-9_.\-](?:[A-Za-z0-9_.\- ]{0,38}[A-Za-z0-9_.\-])?)[ \t]*[=:][ \t]*(.+)$"
+)
 
 
 def is_teach_command(text: str) -> bool:

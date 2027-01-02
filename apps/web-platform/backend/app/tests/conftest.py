@@ -2,6 +2,7 @@ import os
 import pytest
 
 os.environ.setdefault("ENVIRONMENT", "test")
+os.environ["SENTRY_DSN"] = ""
 os.environ["TRUSTED_HOSTS"] = "testserver,localhost,127.0.0.1,logixa-flow-api.onrender.com,logixa-flow.onrender.com"
 
 
@@ -18,5 +19,6 @@ def _isolate_unit_test_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "TELEGRAM_ALLOWED_TOPIC_IDS",
         "TELEGRAM_ALLOWED_USER_IDS",
         "TELEGRAM_ALLOWED_CHAT_IDS",
+        "SENTRY_DSN",
     ):
         monkeypatch.delenv(key, raising=False)

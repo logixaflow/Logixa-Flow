@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
+from urllib.parse import urlparse
+
 from fastapi.testclient import TestClient
 
 from .. import models, security
@@ -28,7 +30,8 @@ def test_cloudflare_and_cohere_free_providers(monkeypatch):
 
     def fake_post(url, json=None, headers=None, timeout=60):
         calls.append((url, json, headers))
-        if "cloudflare.com" in url:
+        host = (urlparse(url).hostname or "").lower()
+        if host == "api.cloudflare.com" or host.endswith(".cloudflare.com"):
             return FakeResp({"result": {"response": "cf ok"}})
         return FakeResp({"message": {"content": [{"text": "cohere ok"}]}})
 

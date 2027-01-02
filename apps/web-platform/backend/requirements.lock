@@ -200,7 +200,7 @@ pyjwt==2.15.1
     # via qstash
 pyparsing==3.3.3
     # via httplib2
-pypdf==6.21.4
+pypdf==7.4.2
     # via -r apps/web-platform/backend/requirements.in
 python-dateutil==2.9.0.post0
     # via

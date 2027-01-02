@@ -363,11 +363,19 @@ async def telegram_webhook(request: Request, db: Session = Depends(get_db)) -> d
         if command in {"/start", "/help", "/commands"}:
             help_text = (
                 "🤖 <b>Logixa-Flow Operational Bot Commands:</b>\n\n"
-                "• <code>/ai_status</code> or <code>/status</code> — System health & AI provider readiness\n"
-                "• <code>/morning_brief</code> — Generate today's AI Morning Digest\n"
+                "• <code>/status</code> or <code>/ai_status</code> — System health &amp; AI readiness\n"
+                "• <code>/morning_brief</code> or <code>/digest</code> — Today's AI Morning Digest\n"
                 "• <code>/ask [question]</code> — Ask AI supply-chain intelligence\n"
-                "• <code>/retry [workflow_id]</code> — Trigger workflow re-execution\n\n"
-                "👇 Click below to launch the Web Dashboard inside Telegram:"
+                "• <code>/workflows</code> — View active workflows\n"
+                "• <code>/retry [workflow_id]</code> — Trigger workflow re-execution\n"
+                "• <code>/posts</code> — View recent posts\n"
+                "• <code>/approve [post_id]</code> — Approve &amp; publish a post\n"
+                "• <code>/reject [post_id]</code> — Reject a draft post\n"
+                "• <code>/subscribers</code> — Subscriber summary\n"
+                "• <code>/contacts</code> — Contact summary\n"
+                "• <code>/metrics</code> — Key system metrics\n"
+                "• <code>/logs</code> — Recent system logs\n\n"
+                "👇 Click below to open the Web Dashboard:"
             )
             # Telegram Web App buttons are rejected in group/supergroup chats
             # (BUTTON_TYPE_INVALID). A normal URL button works in both private

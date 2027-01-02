@@ -54,8 +54,16 @@ const PLANS = [
 
 export default function PricingPage() {
   const [billingCycle, setBillingCycle] = useState<"monthly" | "yearly">("monthly");
+  const [checkoutMessage, setCheckoutMessage] = useState<string | null>(null);
+  const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
 
   const handleCheckout = async (planId: string) => {
+    setCheckoutMessage(null);
+    if (planId === "enterprise" || planId === "free") {
+      window.location.href = "/contact";
+      return;
+    }
+    setLoadingPlan(planId);
     try {
       const response = await fetch("/api/checkout", {
         method: "POST",
@@ -63,12 +71,18 @@ export default function PricingPage() {
         body: JSON.stringify({ planId, billingCycle }),
       });
 
-      const data = await response.json();
-      if (data.url) {
+      const data = await response.json().catch(() => ({}));
+      if (response.ok && data.url) {
         window.location.href = data.url;
+        return;
       }
-    } catch (error) {
-      console.error("Checkout error:", error);
+      setCheckoutMessage(
+        data.error || "Online checkout is temporarily unavailable. Please contact our team to activate this plan."
+      );
+    } catch {
+      setCheckoutMessage("Unable to start checkout right now. Please try again or contact us.");
+    } finally {
+      setLoadingPlan(null);
     }
   };
 
@@ -107,6 +121,16 @@ export default function PricingPage() {
           </div>
         </div>
 
+        {/* Inline checkout feedback */}
+        {checkoutMessage ? (
+          <div
+            role="alert"
+            className="mx-auto mb-8 max-w-2xl rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-center text-sm text-amber-200"
+          >
+            {checkoutMessage}
+          </div>
+        ) : null}
+
         {/* Pricing Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-16">
           {PLANS.map((plan) => (
@@ -134,12 +158,14 @@ export default function PricingPage() {
                 {plan.price !== null ? (
                   <>
                     <div className="flex items-baseline gap-1">
-                      <span className="text-5xl font-bold">${plan.price}</span>
+                      <span className="text-5xl font-bold">
+                        ${billingCycle === "monthly" ? plan.price : Math.round(plan.price * 12 * 0.8)}
+                      </span>
                       <span className="text-slate-400">
                         /{billingCycle === "monthly" ? "month" : "year"}
                       </span>
                     </div>
-                    {billingCycle === "yearly" && (
+                    {billingCycle === "yearly" && plan.price > 0 && (
                       <p className="text-sm text-green-400 mt-2">
                         ${Math.round((plan.price * 12 * 0.8) / 12)}/month billed annually
                       </p>
@@ -155,13 +181,14 @@ export default function PricingPage() {
               {/* CTA Button */}
               <button
                 onClick={() => handleCheckout(plan.id)}
-                className={`w-full py-3 rounded-lg font-semibold transition-all mb-8 ${
+                disabled={loadingPlan === plan.id}
+                className={`w-full py-3 rounded-lg font-semibold transition-all mb-8 disabled:opacity-60 ${
                   plan.highlighted
                     ? "bg-gradient-to-r from-cyan-500 to-orange-500 text-white hover:from-cyan-600 hover:to-orange-600"
                     : "bg-slate-800 text-slate-100 hover:bg-slate-700 border border-slate-600"
                 }`}
               >
-                {plan.cta}
+                {loadingPlan === plan.id ? "Processing..." : plan.cta}
               </button>
 
               {/* Features List */}

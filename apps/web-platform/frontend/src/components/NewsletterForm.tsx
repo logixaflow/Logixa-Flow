@@ -26,9 +26,7 @@ export default function NewsletterForm() {
     <form className="newsletter-panel" onSubmit={onSubmit}>
       <p className="eyebrow">{t("weeklySignals")}</p>
       <h2>{t("newsletterTitle")}</h2>
-      <p className="hero-body">{t("newsletterSubtitle")}</p>
-      <p className="text-sm text-slate-400 mt-3 mb-4">Get the latest supply chain insights delivered to your inbox.</p>
-      <p className="text-xs text-slate-500 mb-4">Get supply chain alerts delivered to your inbox.</p>
+      <p className="hero-body mb-4">{t("newsletterSubtitle")}</p>
       <div className="inline-field">
         <input
           type="email"

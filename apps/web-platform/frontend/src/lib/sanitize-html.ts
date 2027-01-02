@@ -163,8 +163,65 @@ function sanitizeFallback(input: string): string {
   return Array.from(body.childNodes).map(sanitizeNode).join("");
 }
 
+function sanitizeWithoutDom(input: string): string {
+  // Pure-JS SSR allowlist sanitizer used when no DOM/jsdom window is available
+  // (e.g. Next.js standalone / Vercel serverless runtime). Strips forbidden tags
+  // and their contents, removes event/style attributes, and restricts URLs.
+  let output = input || "";
+
+  for (const tag of SANITIZE_FORBIDDEN_TAGS) {
+    const blockRe = new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?<\\/${tag}>`, "gi");
+    const selfClosingRe = new RegExp(`<${tag}\\b[^>]*\\/?>`, "gi");
+    output = output.replace(blockRe, "").replace(selfClosingRe, "");
+  }
+
+  return output.replace(/<(\/?)([a-zA-Z0-9-]+)([^>]*)>/g, (match, closing: string, rawTag: string, rawAttrs: string) => {
+    const tag = rawTag.toLowerCase();
+    if (!SANITIZE_ALLOWED_TAGS.includes(tag)) {
+      return "";
+    }
+    if (closing) {
+      return `</${tag}>`;
+    }
+
+    const safeAttrs: string[] = [];
+    let isBlankTarget = false;
+    const attrRe = /([a-zA-Z_:][a-zA-Z0-9_.:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g;
+    let attrMatch: RegExpExecArray | null;
+    while ((attrMatch = attrRe.exec(rawAttrs)) !== null) {
+      const name = attrMatch[1].toLowerCase();
+      const val = (attrMatch[2] ?? attrMatch[3] ?? attrMatch[4] ?? "").trim();
+      if (name.startsWith("on") || name === "style" || !SANITIZE_ALLOWED_ATTR.includes(name)) {
+        continue;
+      }
+      if ((name === "href" || name === "src") && !SAFE_URL_REGEXP.test(val)) {
+        continue;
+      }
+      if (name === "target" && val.toLowerCase() === "_blank") {
+        isBlankTarget = true;
+        continue;
+      }
+      const escaped = val.replace(/"/g, "&quot;");
+      safeAttrs.push(`${name}="${escaped}"`);
+    }
+    if (tag === "a" && isBlankTarget) {
+      safeAttrs.push('rel="noopener noreferrer"');
+    }
+    return safeAttrs.length > 0 ? `<${tag} ${safeAttrs.join(" ")}>` : `<${tag}>`;
+  });
+}
+
 export function sanitizeHtml(input: string): string {
-  const purifier = createDOMPurify(getSanitizerWindow() as Parameters<typeof createDOMPurify>[0]);
+  const sanitizerWindow = getSanitizerWindow();
+  if (!sanitizerWindow?.document) {
+    return sanitizeWithoutDom(input);
+  }
+
+  const purifier = createDOMPurify(sanitizerWindow as unknown as Parameters<typeof createDOMPurify>[0]);
+  if (typeof purifier?.addHook !== "function" || typeof purifier?.sanitize !== "function") {
+    return sanitizeWithoutDom(input);
+  }
+
   purifier.addHook("afterSanitizeAttributes", (node) => {
     if (node.nodeType !== Node.ELEMENT_NODE) return;
     const element = node as Element;

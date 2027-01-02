@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import PageBackground from "@/components/PageBackground";
 
 const stories = [
@@ -53,9 +54,12 @@ export default function CaseStudiesPage() {
                 <div className="mb-6 rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-sm text-slate-200">
                   <span className="font-semibold text-cyan-300">Result:</span> {story.result}
                 </div>
-                <button className="text-sm font-semibold text-orange-400 transition hover:text-orange-300">
-                  Read Full Case Study →
-                </button>
+                <Link
+                  href="/contact"
+                  className="inline-flex items-center text-sm font-semibold text-orange-400 transition hover:text-orange-300"
+                >
+                  Request Full Case Study →
+                </Link>
               </div>
             ))}
           </div>

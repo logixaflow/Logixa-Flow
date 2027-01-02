@@ -293,7 +293,7 @@ export default function Home() {
             viewport={{ once: true }}
             className="text-center mb-16"
           >
-            <h2 className="text-4xl md:text-5xl font-bold leading-tight bg-gradient-to-r from-cyan-600 to-slate-900 bg-clip-text text-transparent">
+            <h2 className="text-4xl md:text-5xl font-bold leading-tight bg-gradient-to-r from-cyan-300 via-sky-200 to-orange-300 bg-clip-text text-transparent">
               Live Metrics
             </h2>
             <p className="mt-4 text-slate-300 text-lg">Real-time supply chain performance indicators</p>
@@ -308,7 +308,7 @@ export default function Home() {
               className="lenis-card flex h-full flex-col items-center justify-center p-6 text-center sm:p-8"
             >
               <p className="text-sm uppercase tracking-wider text-slate-400 mb-2">Flow Index</p>
-              <div className="text-4xl font-bold bg-gradient-to-r from-cyan-600 to-orange-600 bg-clip-text text-transparent sm:text-5xl md:text-6xl"><CountUp end="97.4" /></div>
+              <div className="text-4xl font-bold bg-gradient-to-r from-cyan-400 to-orange-400 bg-clip-text text-transparent sm:text-5xl md:text-6xl"><CountUp end="97.4" /></div>
               <p className="text-sm text-slate-300 mt-3">Supply chain signal pulse</p>
             </motion.div>
 
@@ -321,7 +321,7 @@ export default function Home() {
               className="lenis-card flex h-full flex-col items-center justify-center p-6 text-center sm:p-8"
             >
               <p className="text-sm uppercase tracking-wider text-slate-400 mb-2">Active Users</p>
-              <div className="text-4xl font-bold bg-gradient-to-r from-cyan-600 to-orange-600 bg-clip-text text-transparent sm:text-5xl md:text-6xl"><CountUp end="2,347" /></div>
+              <div className="text-4xl font-bold bg-gradient-to-r from-cyan-400 to-orange-400 bg-clip-text text-transparent sm:text-5xl md:text-6xl"><CountUp end="2,347" /></div>
               <p className="text-sm text-slate-300 mt-3">Connected operators</p>
             </motion.div>
 
@@ -334,7 +334,7 @@ export default function Home() {
               className="lenis-card flex h-full flex-col items-center justify-center p-6 text-center sm:p-8"
             >
               <p className="text-sm uppercase tracking-wider text-slate-400 mb-2">Uptime</p>
-              <div className="text-4xl font-bold bg-gradient-to-r from-cyan-600 to-orange-600 bg-clip-text text-transparent sm:text-5xl md:text-6xl"><CountUp end="99.97%" /></div>
+              <div className="text-4xl font-bold bg-gradient-to-r from-cyan-400 to-orange-400 bg-clip-text text-transparent sm:text-5xl md:text-6xl"><CountUp end="99.97%" /></div>
               <p className="text-sm text-slate-300 mt-3">Enterprise standard</p>
             </motion.div>
 
@@ -347,7 +347,7 @@ export default function Home() {
               className="lenis-card flex h-full flex-col items-center justify-center p-6 text-center sm:p-8"
             >
               <p className="text-sm uppercase tracking-wider text-slate-400 mb-2">Growth Rate</p>
-              <div className="text-4xl font-bold bg-gradient-to-r from-cyan-600 to-orange-600 bg-clip-text text-transparent sm:text-5xl md:text-6xl"><CountUp end="8,450+" /></div>
+              <div className="text-4xl font-bold bg-gradient-to-r from-cyan-400 to-orange-400 bg-clip-text text-transparent sm:text-5xl md:text-6xl"><CountUp end="8,450+" /></div>
               <p className="text-sm text-slate-300 mt-3">Active operations</p>
             </motion.div>
           </div>
